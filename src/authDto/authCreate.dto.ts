@@ -6,6 +6,7 @@ import {
   IsInt,
   Min,
   Max,
+  IsDate,
 } from 'class-validator';
 
 export class AuthCreateDto {
@@ -18,8 +19,8 @@ export class AuthCreateDto {
   readonly lastLoginIp!: string;
 
   @IsNotEmpty()
-  @IsString()
-  readonly lastLoginDate!: string;
+  @IsDate()
+  readonly lastLoginDate!: Date;
 
   @IsMongoId()
   readonly userID!: string;

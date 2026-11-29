@@ -69,18 +69,23 @@ export class UserControllerController {
 
             this.personalIDService.registerPersonalID(personalID);
             const authDTO = {
+                knownIpHashes: [],
+                lastLoginIp: '',
+                lastLoginDate: new Date(),
                 userAuthID: 0,//tu powinien być ID autoryzacji użytkownika, które zostanie przypisane po rejestracji w systemie auth
                 Name: userName,
                 Surname: Surname,
                 email,
                 userRefID: new Types.ObjectId().toString(),
                 userId: new Types.ObjectId(),
+                encryptionKey: '',
             };
 
             const newUser = await this.userService.createUser(
                 { userName, Surname, email, PersonalID: personalID, password },
                 authDTO,
             );
+            console.log('New user created:', newUser, 'Auth DTO:', authDTO);
             if (!newUser) {
                 throw new UnauthorizedException('Registration failed');
             }

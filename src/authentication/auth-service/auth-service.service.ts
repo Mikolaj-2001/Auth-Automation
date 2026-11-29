@@ -85,7 +85,7 @@ export class AuthServiceService {
       storedPassword = '';
     }
     const provided = Buffer.from(String(password ?? ''));//Buffer.from służy do tworzenia bufora z podanego ciągu znaków, co jest potrzebne do bezpiecznego porównania hasła
-    const stored = Buffer.from(storedPassword);
+    const stored = Buffer.from(storedPassword);//Bufor służy do bezpiecznego porównania hasła z podanym przez użytkownika,robi to w sposób odporny na ataki timingowe
     const matches =
       stored.length > 0 &&
       provided.length === stored.length &&

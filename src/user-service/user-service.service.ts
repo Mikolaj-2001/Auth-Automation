@@ -33,7 +33,7 @@ export class UserServiceService {
     }
 
     async createUser(userDTO: { userName: string, Surname: string, email: string, PersonalID: number, password: string },
-        authDTO: { userAuthID: number, Name: string, Surname: string, email: string, userRefID: string },
+        authDTO: { knownIpHashes: string[], lastLoginIp: string, lastLoginDate: Date, userAuthID: number, Name: string, Surname: string, email: string, userRefID: string, encryptionKey: string },
     ) {
         const personalIDInference = this.personalIDInfo();
         if (!personalIDInference || personalIDInference !== userDTO.PersonalID) {

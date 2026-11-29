@@ -11,7 +11,7 @@ export class User extends Document {
   @IsString()
   userName!: string;
 
-  @Prop({ required: true, ref: 'DataAuth' })
+  @Prop({ ref: 'DataAuth' })
   @IsNotEmpty()
   @IsString()
   Surname!: string;
@@ -32,7 +32,8 @@ export class User extends Document {
   @IsString()
   userRefID!: string;
 
-  @Prop({ required: true })
+  @Prop({ unique: true })
+  @IsString()
   encryptionKey?: string; /* Klucz szyfrujący dane wprowadzane przez użytkownika */
 }
 
@@ -44,7 +45,7 @@ UserSchema.pre('save', async function () {
   }
   try {
   } catch {
-    throw new Error('Błąd podczas szyfrowania danych');
+    throw new Error('Error during encryption');
   }
 
   function randomNumber(min: number, max: number): number {
@@ -62,19 +63,36 @@ UserSchema.pre('save', async function () {
   }
 
   try {
-    const randomEncryptingKey = randomSequenceOfSymbols(randomNumber(12, 14));
+    const randomEncryptingKey = randomSequenceOfSymbols(randomNumber(32, 32));
 
     // Szyfruj prawdziwe dane użytkownika z losowym kluczem
-    const encryptedPassword = crypto.createCipheriv(
+    const cipher = crypto.createCipheriv(
+      'aes-256-cbc',
+      Buffer.from(randomEncryptingKey, 'utf8'),
+      Buffer.alloc(16, 0),//tutaj inicjalizujemy wektor inicjalizacyjny (IV) dla szyfrowania AES-256-CBC,gdzie IV jest ustawiany na 16 bajtów zerowych
+    );
+
+    let encryptedPassword = cipher.update(
+      this.password,
+      'utf8',
+      'hex',
+    );
+
+    encryptedPassword += cipher.final('hex');
+
+    const emailCipher = crypto.createCipheriv(
       'aes-256-cbc',
       Buffer.from(randomEncryptingKey, 'utf8'),
       Buffer.alloc(16, 0),
-    ).update(this.password, 'utf8', 'hex');
+    );
 
-    const encryptedEmail = crypto.createHmac(
-      'sha256',
-      randomEncryptingKey,
-    ).update(this.email).digest('hex');
+    let encryptedEmail = emailCipher.update(
+      this.email,
+      'utf8',
+      'hex',
+    );
+
+    encryptedEmail += emailCipher.final('hex');
 
     this.password = encryptedPassword;
     this.email = encryptedEmail;
@@ -93,10 +111,11 @@ UserSchema.pre('save', async function () {
     ) {
       return;
     } else {
-      throw new Error('Błąd podczas szyfrowania danych');
+      throw new Error('Error during encryption1');
     }
   } catch (error) {
-    throw new Error('Błąd podczas szyfrowania danych');
+    console.error('Encryption error:', error);
+    throw new Error('Error during encryption2');
   }
 });
 
@@ -109,5 +128,19 @@ UserSchema.methods.getDecryptedEmail = function () {
 };
 
 UserSchema.methods.getDecryptedPassword = function () {
-  return bcrypt.compareSync(this.password, this.encryptionKey);
+  const decipher = crypto.createDecipheriv(
+    'aes-256-cbc',
+    Buffer.from(this.encryptionKey, 'utf8'),
+    Buffer.alloc(16, 0),
+  );
+
+  let decrypted = decipher.update(
+    this.password,
+    'hex',
+    'utf8',
+  );
+
+  decrypted += decipher.final('utf8');
+
+  return decrypted;
 };

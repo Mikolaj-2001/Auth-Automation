@@ -42,7 +42,7 @@ export class AuthController {
         const createAuthModel: AuthCreateDto = {
             knownIpHashes: existingAuth?.knownIpHashes ?? [],
             lastLoginIp: existingAuth?.lastLoginIp ?? '',
-            lastLoginDate: existingAuth?.lastLoginDate?.toString() ?? '',
+            lastLoginDate: existingAuth?.lastLoginDate ?? new Date(),
             userID: existingAuth?.userId?.toString() ?? new Types.ObjectId().toString(),
             userAuthID: existingAuth?.userAuthID ?? await this.userService.generateUserAuthID(),
             Name: user?.userName ?? '',

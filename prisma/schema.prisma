@@ -9,8 +9,8 @@ datasource db {
 model User {
   id            String  @id @default(auto()) @map("_id") @db.ObjectId
   userName      String  @unique
-  Surname       String
-  email         String  @unique
+  Surname       String  
+  email         String  
   password      String  @unique
   userRefID     String  @unique
   encryptionKey String?
@@ -31,7 +31,7 @@ model DataAuth {
   userByRef     User      @relation("DataAuthByUserRefID", fields: [userRefID], references: [userRefID])
   userAuthID    Float     @unique
   Name          String
-  email         String    @unique
+  email         String    
   userRefID     String    @unique
   encryptionKey String
   knownIpHashes String[]  @default([])

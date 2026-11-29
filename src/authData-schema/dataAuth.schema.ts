@@ -9,17 +9,19 @@ import {
   IsInt,
   Min,
   Max,
+  IsDate,
 } from 'class-validator';
 
 @Schema({ timestamps: true })
 export class DataAuth extends Document {
-  @Prop({ optional: true, unique: true, type: [String], default: [] })
+  @Prop({ optional: true, type: [String], default: [] })
   knownIpHashes!: string[];
 
-  @Prop({ optional: true, unique: true })
+  @Prop({ optional: true })
   lastLoginIp?: string;
 
   @Prop({ optional: true })
+  @IsDate()
   lastLoginDate?: Date;
 
   @Prop({ required: true, type: Types.ObjectId, unique: true })
@@ -43,12 +45,12 @@ export class DataAuth extends Document {
   })
   userAuthID!: number;
 
-  @Prop({ required: true })
+  @Prop({ unique: true })
   @IsNotEmpty()
   @IsString()
   Name!: string;
 
-  @Prop({ required: true, unique: true })
+  @Prop({ unique: true })
   @IsNotEmpty()
   @IsString()
   @IsEmail()
@@ -59,13 +61,15 @@ export class DataAuth extends Document {
   @IsString()
   userRefID!: string;
 
-  @Prop({ required: true })
+  @Prop({ unique: true })
+  @IsString()
   encryptionKey!: string;
 }
 
 export const DataAuthSchema = SchemaFactory.createForClass(DataAuth);
 
-DataAuthSchema.pre('save', function () {
+DataAuthSchema.pre('save', async function () {
+  console.log('Pre-save hook triggered');
   try {
     if (
       this.isModified('userAuthID') &&
