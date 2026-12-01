@@ -18,8 +18,8 @@
                 <label for="userAuthID" class="form-label-modern">
                     <i class="bi bi-person-id-card"></i> User Auth ID
                 </label>
-                <input type="text" name="userAuthID" id="userAuthID" class="form-control form-control-modern" 
-                    value="{{user.userAuthID}}" required placeholder="Enter your Auth ID">
+                <input type="number" name="userAuthID" id="userAuthID" class="form-control form-control-modern" 
+                    value="{{user.userAuthID}}" required placeholder="Enter your Auth ID" min="1000000000000000" max="9007199254740991">
             </div>
 
             <div class="form-group-modern">

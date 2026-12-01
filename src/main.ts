@@ -9,8 +9,15 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.set('trust proxy', true); // Ustawienie zaufania dla nagłówków proxy, np. X-Forwarded-For, aby poprawnie identyfikować adres IP klienta
 
+  // Bezpieczna konfiguracja proxy
+  // Zamiast ufać wszystkim proxy, zaufaj tylko konkretnym adresom IP
+  const trustedProxies = process.env.TRUSTED_PROXIES?.split(',')
+    .map(ip => ip.trim())
+    .filter(ip => ip) ?? ['127.0.0.1'];
+  
+  app.set('trust proxy', trustedProxies);
+  
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,

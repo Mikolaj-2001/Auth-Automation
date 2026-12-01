@@ -47,7 +47,7 @@ export class LeakServiceGuard implements CanActivate {//CanActivate służy do o
     }
 
     private getFraudulentIPAddresses(req: any): string[] {
-        const realIp = req.ip || '127.0.0.1';//tutaj sprawdzamy standardowe IP klienta, a jeśli go nie ma, używamy localhost jako domyślnego.
+        const realIp = req.ip || process.env.TRUSTED_PROXIES?.split(',')[0] || '127.0.0.1';//tutaj sprawdzamy standardowe IP klienta, a jeśli go nie ma, używamy pierwszego zaufanego proxy lub localhost jako domyślnego.
         const claimedIp = [
             ...String(req.headers['x-forwarded-for'] ?? '').split(','),//... oznacza rozpakowanie tablicy na pojedyncze elementy w nowej tablicy
             String(req.headers['cf-connecting-ip'] ?? ''),/* cf-connecting-ip header from Cloudflare,to identify the real client IP behind Cloudflare */
