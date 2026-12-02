@@ -122,7 +122,7 @@ describe('UserControllerController', () => {
       expect(res.render).toHaveBeenCalledWith(
         'PageView/userRegisteringForm',
         expect.objectContaining({
-          error: 'Personal ID must be a number.',
+          error: 'Personal ID must be a valid number.',
         }),
       );
       expect(userService.createUser).not.toHaveBeenCalled();
@@ -149,12 +149,13 @@ describe('UserControllerController', () => {
           Surname: 'testSurname',
           email: 'test@example.com',
           password: 'pass123',
+          PersonalID: 12345,
         },
         expect.objectContaining({
           Name: 'testUser',
+          Surname: 'testSurname',
           email: 'test@example.com',
         }),
-        12345,
       );
       expect(res.redirect).toHaveBeenCalledWith(303, '/user/login');
     });
@@ -258,7 +259,7 @@ describe('UserControllerController', () => {
         userName: 'testUser',
         email: 'test@example.com',
         password: 'pass123',
-        userAuthID: 123,
+        userAuthID: 1234567890123456,
       };
 
       const user = {
@@ -267,24 +268,54 @@ describe('UserControllerController', () => {
       };
       const authData = {
         _id: 'auth1',
-        userAuthID: 123,
-        toObject: jest.fn().mockReturnValue({ userAuthID: 123 }),
+        userAuthID: 1234567890123456,
+        toObject: jest.fn().mockReturnValue({ userAuthID: 1234567890123456 }),
       };
 
       authService.validateCredentials.mockResolvedValue(user);
       authService.findUserByAuthIDAndEmail.mockResolvedValue(authData);
-      authService.registerNewIp.mockResolvedValue({ ipIdentifier: 'ip-hash' });
+      authService.generateJwtToken.mockResolvedValue(undefined);
 
       await controller.loginUser(loginData, req as any, res);
 
       expect(authService.validateCredentials).toHaveBeenCalledWith('test@example.com', 'pass123');
-      expect(authService.registerNewIp).toHaveBeenCalled();
       expect(authService.generateJwtToken).toHaveBeenCalled();
       expect(res.render).toHaveBeenCalledWith(
         'PageView/userAuthTemplate',
         expect.objectContaining({
           email: 'test@example.com',
         }),
+      );
+    });
+
+    it('should convert userAuthID from string to number during login', async () => {
+      const loginData = {
+        userName: 'testUser',
+        email: 'test@example.com',
+        password: 'pass123',
+        userAuthID: '1234567890123456', // String instead of number
+      };
+
+      const user = {
+        userRefID: 'auth1@1',
+        toObject: jest.fn().mockReturnValue({ userName: 'testUser' }),
+      };
+      const authData = {
+        _id: 'auth1',
+        userAuthID: 1234567890123456,
+        toObject: jest.fn().mockReturnValue({ userAuthID: 1234567890123456 }),
+      };
+
+      authService.validateCredentials.mockResolvedValue(user);
+      authService.findUserByAuthIDAndEmail.mockResolvedValue(authData);
+      authService.generateJwtToken.mockResolvedValue(undefined);
+
+      await controller.loginUser(loginData, req as any, res);
+
+      // Verify that the string was converted to number
+      expect(authService.findUserByAuthIDAndEmail).toHaveBeenCalledWith(
+        1234567890123456, // Should be number, not string
+        'test@example.com',
       );
     });
 

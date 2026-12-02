@@ -141,6 +141,42 @@ describe('LeakServiceGuard', () => {
       const canActivate = guard.canActivate(context);
       expect(canActivate).toBe(true);
     });
+
+    it('uses TRUSTED_PROXIES fallback when IP is undefined and no headers present', () => {
+      const originalEnv = process.env.TRUSTED_PROXIES;
+      process.env.TRUSTED_PROXIES = '192.168.1.1,10.0.0.1';
+
+      const context = makeContext({
+        ip: undefined,
+        headers: {
+          'user-agent': 'test-agent',
+        },
+        user: { id: 'user-1' },
+      });
+
+      const canActivate = guard.canActivate(context);
+      expect(canActivate).toBe(true);
+
+      process.env.TRUSTED_PROXIES = originalEnv;
+    });
+
+    it('defaults to localhost when IP is undefined and TRUSTED_PROXIES is not set', () => {
+      const originalEnv = process.env.TRUSTED_PROXIES;
+      delete process.env.TRUSTED_PROXIES;
+
+      const context = makeContext({
+        ip: undefined,
+        headers: {
+          'user-agent': 'test-agent',
+        },
+        user: { id: 'user-1' },
+      });
+
+      const canActivate = guard.canActivate(context);
+      expect(canActivate).toBe(true);
+
+      process.env.TRUSTED_PROXIES = originalEnv;
+    });
   });
 
   describe('breach limits', () => {
@@ -214,3 +250,4 @@ describe('LeakServiceGuard', () => {
     });
   });
 });
+
