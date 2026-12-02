@@ -120,27 +120,42 @@ UserSchema.pre('save', async function () {
 });
 
 UserSchema.methods.getDecryptedEmail = function () {
-  return crypto.createDecipheriv(
-    'aes-256-cbc',
-    Buffer.from(this.encryptionKey, 'utf8'),
-    Buffer.alloc(16, 0),
-  ).update(this.email, 'hex', 'utf8');
+  try {
+    const decipher = crypto.createDecipheriv(
+      'aes-256-cbc',
+      Buffer.from(this.encryptionKey, 'utf8'),
+      Buffer.alloc(16, 0),
+    );
+    
+    let decrypted = decipher.update(this.email, 'hex', 'utf8');
+    decrypted += decipher.final('utf8');
+    
+    return decrypted;
+  } catch (error) {
+    console.error('Error decrypting email:', error, 'encryptionKey length:', this.encryptionKey?.length);
+    throw error;
+  }
 };
 
 UserSchema.methods.getDecryptedPassword = function () {
-  const decipher = crypto.createDecipheriv(
-    'aes-256-cbc',
-    Buffer.from(this.encryptionKey, 'utf8'),
-    Buffer.alloc(16, 0),
-  );
+  try {
+    const decipher = crypto.createDecipheriv(
+      'aes-256-cbc',
+      Buffer.from(this.encryptionKey, 'utf8'),
+      Buffer.alloc(16, 0),
+    );
 
-  let decrypted = decipher.update(
-    this.password,
-    'hex',
-    'utf8',
-  );
+    let decrypted = decipher.update(
+      this.password,
+      'hex',
+      'utf8',
+    );
 
-  decrypted += decipher.final('utf8');
+    decrypted += decipher.final('utf8');
 
-  return decrypted;
+    return decrypted;
+  } catch (error) {
+    console.error('Error decrypting password:', error, 'encryptionKey length:', this.encryptionKey?.length);
+    throw error;
+  }
 };

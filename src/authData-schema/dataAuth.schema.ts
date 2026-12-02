@@ -111,18 +111,25 @@ DataAuthSchema.pre('save', async function () {
       this.Name,
       randomEncryptingKey,
     ).toString();
+    const encryptedSurname = CryptoJS.AES.encrypt(
+      this.Surname,
+      randomEncryptingKey,
+    ).toString();
     const encryptedEmail = CryptoJS.AES.encrypt(
       this.email,
       randomEncryptingKey,
     ).toString();
 
     this.Name = encryptedName;
+    this.Surname = encryptedSurname;
     this.email = encryptedEmail;
     this.encryptionKey = randomEncryptingKey;
 
     if (
       typeof encryptedName === 'string' &&
       encryptedName.length > 0 &&
+      typeof encryptedSurname === 'string' &&
+      encryptedSurname.length > 0 &&
       typeof encryptedEmail === 'string' &&
       encryptedEmail.length > 0 &&
       typeof randomEncryptingKey === 'string' &&
@@ -130,6 +137,8 @@ DataAuthSchema.pre('save', async function () {
       /* Sprawdzanie czy dane zaszyfrowane spełniają wymogi */
       /[a-zA-Z]/.test(encryptedName) &&
       /[0-9]/.test(encryptedName) &&
+      /[a-zA-Z]/.test(encryptedSurname) &&
+      /[0-9]/.test(encryptedSurname) &&
       /[a-zA-Z]/.test(encryptedEmail) &&
       /[0-9]/.test(encryptedEmail)
     ) {
@@ -150,6 +159,12 @@ DataAuthSchema.methods.getDecryptedName = function () {
 
 DataAuthSchema.methods.getDecryptedSurname = function () {
   return CryptoJS.AES.decrypt(this.Surname, this.encryptionKey).toString(
+    CryptoJS.enc.Utf8,
+  );
+};
+
+DataAuthSchema.methods.getDecryptedEmail = function () {
+  return CryptoJS.AES.decrypt(this.email, this.encryptionKey).toString(
     CryptoJS.enc.Utf8,
   );
 };
