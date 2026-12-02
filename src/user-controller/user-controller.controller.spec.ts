@@ -322,7 +322,7 @@ describe('UserControllerController', () => {
         userName: 'testUser',
         email: 'test@example.com',
         password: 'pass123',
-        userAuthID: '1234567890123456', // String instead of number
+        userAuthID: '1234567890123456' as unknown as number, // Runtime string
       };
 
       const user = {
@@ -416,6 +416,76 @@ describe('UserControllerController', () => {
         }),
       );
       expect(res.redirect).toHaveBeenCalledWith(303, '/user/login');
+    });
+  });
+
+  describe('getAuthID', () => {
+    it('should return auth data for authenticated user', async () => {
+      const authData = {
+        userAuthID: 1234567890123456,
+        email: 'test@example.com',
+        Name: 'testUser',
+        Surname: 'testSurname',
+      };
+
+      const authenticatedReq = {
+        user: {
+          id: 'user123',
+          userRefID: 'auth1@1',
+        },
+      };
+
+      const res = {
+        json: jest.fn().mockReturnThis(),
+      };
+
+      authService.findAuthByUserRefID.mockResolvedValue(authData);
+
+      await controller.getAuthID(authenticatedReq as any, res as any);
+
+      expect(authService.findAuthByUserRefID).toHaveBeenCalledWith('auth1@1');
+      expect(res.json).toHaveBeenCalledWith({
+        success: true,
+        userAuthID: 1234567890123456,
+        email: 'test@example.com',
+        Name: 'testUser',
+        Surname: 'testSurname',
+      });
+    });
+
+    it('should throw UnauthorizedException when user is not authenticated', async () => {
+      const unauthenticatedReq = {
+        user: null,
+      };
+
+      const res = {
+        json: jest.fn().mockReturnThis(),
+      };
+
+      await expect(
+        controller.getAuthID(unauthenticatedReq as any, res as any),
+      ).rejects.toThrow('User not authenticated');
+      expect(res.json).not.toHaveBeenCalled();
+    });
+
+    it('should throw UnauthorizedException when auth data is not found', async () => {
+      const authenticatedReq = {
+        user: {
+          id: 'user123',
+          userRefID: 'auth1@1',
+        },
+      };
+
+      const res = {
+        json: jest.fn().mockReturnThis(),
+      };
+
+      authService.findAuthByUserRefID.mockResolvedValue(null);
+
+      await expect(
+        controller.getAuthID(authenticatedReq as any, res as any),
+      ).rejects.toThrow('Auth data not found');
+      expect(res.json).not.toHaveBeenCalled();
     });
 
     it('should handle logout errors', async () => {

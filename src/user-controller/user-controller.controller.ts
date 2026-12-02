@@ -100,12 +100,25 @@ export class UserControllerController {
     }
 
     @Get('auth-id')
-    async getAuthID(@Res() res: Response, userDto: UserNewLoginDTO, authDTO: AuthCreateDto) {
-        const savedUser = await this.userService.createUser(userDto, authDTO);
-        return res.render('PageView/userRegisteringForm', {
-            savedUser,
-            authID: savedUser.userAuthID
-        })
+    @UseGuards(AuthConfigMiddleware, AuthGuard)
+    async getAuthID(@Req() req: AuthRequest, @Res() res: Response) {
+        const authenticatedUser = req.user;
+        if (!authenticatedUser?.id) {
+            throw new UnauthorizedException('User not authenticated');
+        }
+
+        const authData = await this.authService.findAuthByUserRefID(authenticatedUser.userRefID);
+        if (!authData) {
+            throw new UnauthorizedException('Auth data not found');
+        }
+
+        return res.json({
+            success: true,
+            userAuthID: authData.userAuthID,
+            email: authData.email,
+            Name: authData.Name,
+            Surname: (authData as typeof authData & { Surname?: string }).Surname,
+        });
     }
 
     @Get('last-personal-id')
