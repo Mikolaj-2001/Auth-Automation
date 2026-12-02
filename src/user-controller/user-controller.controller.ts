@@ -148,7 +148,8 @@ export class UserControllerController {
         @Req() req: Request,
         @Res() res: Response,
     ) {
-        const formUser = { email: userLoggingIn.email, userAuthID: userLoggingIn.userAuthID };
+        const formUser = { email: userLoggingIn.email, userAuthID: userLoggingIn.userAuthID, password: userLoggingIn.password };
+        console.log('userEmail:', typeof userLoggingIn.email, userLoggingIn.email, 'userPassword:', typeof userLoggingIn.password, userLoggingIn.password);
         try {
             console.log('Attempting to log in user:', userLoggingIn.email);
             const user = await this.authService.validateCredentials(

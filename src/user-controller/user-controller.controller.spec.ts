@@ -288,6 +288,35 @@ describe('UserControllerController', () => {
       );
     });
 
+    it('should include password in formUser when login fails', async () => {
+      const loginData = {
+        userName: 'testUser',
+        email: 'test@example.com',
+        password: 'pass123',
+        userAuthID: 1234567890123456,
+      };
+
+      authService.validateCredentials.mockResolvedValue({
+        userRefID: 'auth1@1',
+        toObject: jest.fn().mockReturnValue({ userName: 'testUser' }),
+      });
+      authService.findUserByAuthIDAndEmail.mockResolvedValue(null); // No auth data
+
+      await controller.loginUser(loginData, req as any, res);
+
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.render).toHaveBeenCalledWith(
+        'PageView/userLogIn',
+        expect.objectContaining({
+          user: expect.objectContaining({
+            email: 'test@example.com',
+            password: 'pass123',
+            userAuthID: 1234567890123456,
+          }),
+        }),
+      );
+    });
+
     it('should convert userAuthID from string to number during login', async () => {
       const loginData = {
         userName: 'testUser',

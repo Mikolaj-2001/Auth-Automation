@@ -75,12 +75,27 @@ export class AuthServiceService {
     return null;
   }
 
+  private async findUserByDecryptedPassword(password: string): Promise<User | null> {
+    const users = await this.userModel.find();
+    for (const dbUser of users) {
+      try {
+        if ((dbUser as any).getDecryptedPassword() === password) {
+          return dbUser;
+        }
+      } catch (error) {
+        continue;
+      }
+    }
+    return null;
+  }
+
   // Sprawdza e-mail i hasło przed wystawieniem tokenu przez generateJwtToken
   async validateCredentials(email: string, password: string): Promise<User> {
-    const user = await this.findUserByDecryptedEmail(email);
+    const userEmail = await this.findUserByDecryptedEmail(email);
+    const userPassword = await this.findUserByDecryptedPassword(password);
     let storedPassword = '';
     try {
-      storedPassword = user ? (user as any).getDecryptedPassword() : '';
+      storedPassword = userPassword ? (userPassword as any).getDecryptedPassword() : '';
     } catch (error) {
       storedPassword = '';
     }
@@ -90,10 +105,10 @@ export class AuthServiceService {
       stored.length > 0 &&
       provided.length === stored.length &&
       timingSafeEqual(provided, stored);//timingSafeEqual ensures that the comparison is done in constant time to prevent timing attacks
-    if (!user || !matches) {
+    if (!userEmail || !matches) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    return user;
+    return userEmail;
   }
 
   async getIPAddressesTK(req: any): Promise<string[]> {
