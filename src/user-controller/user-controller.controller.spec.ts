@@ -19,6 +19,7 @@ describe('UserControllerController', () => {
     validateCredentials: jest.Mock;
     findUserByAuthIDAndEmail: jest.Mock;
     registerNewIp: jest.Mock;
+    updateLoginIp: jest.Mock;
     generateJwtToken: jest.Mock;
     findAuthByUserRefID: jest.Mock;
     deleteUser: jest.Mock;
@@ -37,6 +38,7 @@ describe('UserControllerController', () => {
       validateCredentials: jest.fn(),
       findUserByAuthIDAndEmail: jest.fn(),
       registerNewIp: jest.fn(),
+      updateLoginIp: jest.fn(),
       generateJwtToken: jest.fn(),
       findAuthByUserRefID: jest.fn(),
       deleteUser: jest.fn(),
@@ -275,11 +277,13 @@ describe('UserControllerController', () => {
       authService.validateCredentials.mockResolvedValue(user);
       authService.findUserByAuthIDAndEmail.mockResolvedValue(authData);
       authService.generateJwtToken.mockResolvedValue(undefined);
+      authService.updateLoginIp.mockResolvedValue({ newIp: true, ipIdentifier: 'hash|timestamp' });
 
       await controller.loginUser(loginData, req as any, res);
 
       expect(authService.validateCredentials).toHaveBeenCalledWith('test@example.com', 'pass123');
       expect(authService.generateJwtToken).toHaveBeenCalled();
+      expect(authService.updateLoginIp).toHaveBeenCalledWith(user.userRefID, req);
       expect(res.render).toHaveBeenCalledWith(
         'PageView/userAuthTemplate',
         expect.objectContaining({
@@ -400,10 +404,11 @@ describe('UserControllerController', () => {
   });
 
   describe('logout', () => {
-    it('should clear JWT cookie and redirect', async () => {
+    it('should clear JWT cookie and return success message', async () => {
       const res = {
         clearCookie: jest.fn().mockReturnThis(),
-        redirect: jest.fn().mockReturnThis(),
+        status: jest.fn().mockReturnThis(),
+        json: jest.fn().mockReturnThis(),
       };
 
       await controller.logout(res as any);
@@ -413,9 +418,11 @@ describe('UserControllerController', () => {
         expect.objectContaining({
           httpOnly: true,
           sameSite: 'strict',
+          path: '/',
         }),
       );
-      expect(res.redirect).toHaveBeenCalledWith(303, '/user/login');
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({ message: 'Logged out successfully' });
     });
   });
 
@@ -423,9 +430,14 @@ describe('UserControllerController', () => {
     it('should return auth data for authenticated user', async () => {
       const authData = {
         userAuthID: 1234567890123456,
-        email: 'test@example.com',
-        Name: 'testUser',
-        Surname: 'testSurname',
+        email: 'encrypted_email',
+        Name: 'encrypted_name',
+        Surname: 'encrypted_surname',
+        lastLoginIp: '192.168.1.100',
+        lastLoginDate: new Date('2026-12-02T00:00:00Z'),
+        getDecryptedEmail: jest.fn().mockReturnValue('test@example.com'),
+        getDecryptedName: jest.fn().mockReturnValue('Nicolas'),
+        getDecryptedSurname: jest.fn().mockReturnValue('Verith'),
       };
 
       const authenticatedReq = {
@@ -448,8 +460,10 @@ describe('UserControllerController', () => {
         success: true,
         userAuthID: 1234567890123456,
         email: 'test@example.com',
-        Name: 'testUser',
-        Surname: 'testSurname',
+        Name: 'Nicolas',
+        Surname: 'Verith',
+        lastLoginIp: '192.168.1.100',
+        lastLoginDate: authData.lastLoginDate,
       });
     });
 

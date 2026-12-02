@@ -216,6 +216,37 @@ export class AuthServiceService {
     return { newIp, ipIdentifier };
   }
 
+  async updateLoginIp(userRefID: string, req: any): Promise<{ newIp: boolean, ipIdentifier: string }> {
+    const auth = await this.findAuthByUserRefID(userRefID);
+    if (!auth) {
+      throw new UnauthorizedException('Authentication data not found');
+    }
+
+    const claimedIp = await this.getIPAddresses(req);
+    const clientIP = claimedIp[0];
+
+    const ipHash = this.hashIp(clientIP);
+    const ipIdentifier = `${ipHash}|${this.accurateTimeStamp}`;
+
+    const knownIpHashes = auth.knownIpHashes ?? [];
+    const newIp = !knownIpHashes.includes(ipIdentifier) &&
+      !knownIpHashes.some(hash => hash.split('|')[0] === ipHash);
+
+    const result = await this.dataAuthModel.updateOne(
+      { _id: auth._id },
+      {
+        $addToSet: { knownIpHashes: ipIdentifier },
+        $set: { lastLoginIp: clientIP, lastLoginDate: new Date() },
+      }
+    );
+
+    if (result.matchedCount !== 1) {
+      throw new UnauthorizedException('Failed to update login IP');
+    }
+
+    return { newIp, ipIdentifier };
+  }
+
   // Weryfikacja tokenu JWT z dodatkowymi zabezpieczeniami
   async verifyToken(token: string): Promise<any> {
     try {

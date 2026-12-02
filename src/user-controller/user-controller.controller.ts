@@ -115,9 +115,11 @@ export class UserControllerController {
         return res.json({
             success: true,
             userAuthID: authData.userAuthID,
-            email: authData.email,
-            Name: authData.Name,
-            Surname: (authData as typeof authData & { Surname?: string }).Surname,
+            email: (authData as any).getDecryptedEmail(),
+            Name: (authData as any).getDecryptedName(),
+            Surname: (authData as any).getDecryptedSurname(),
+            lastLoginIp: authData.lastLoginIp,
+            lastLoginDate: authData.lastLoginDate,
         });
     }
 
@@ -162,7 +164,6 @@ export class UserControllerController {
         @Res() res: Response,
     ) {
         const formUser = { email: userLoggingIn.email, userAuthID: userLoggingIn.userAuthID, password: userLoggingIn.password };
-        console.log('userEmail:', typeof userLoggingIn.email, userLoggingIn.email, 'userPassword:', typeof userLoggingIn.password, userLoggingIn.password);
         try {
             console.log('Attempting to log in user:', userLoggingIn.email);
             const user = await this.authService.validateCredentials(
@@ -181,6 +182,7 @@ export class UserControllerController {
             }
 
             await this.authService.generateJwtToken(userLoggingIn.email, res, req);
+            await this.authService.updateLoginIp(user.userRefID, req);
             return res.render('PageView/userAuthTemplate', {
                 user: user.toObject(),//pomaga to w renderowaniu danych użytkownika w szablonie
                 auth: authData.toObject(),
@@ -199,17 +201,19 @@ export class UserControllerController {
     @Post('logout')
     async logout(@Res() res: Response) {
         try {
-            res.clearCookie('jwt', {
+            const cookieOptions = {
                 httpOnly: true,
-                secure: process.env.NODE_ENV === 'production', // Ustawienie przesyłania tylko przez żądanie HTTPS i ustawienie, aby działa w trybie produkcyjnym na serwerze HTTPS
-                sameSite: 'strict',
-            });
-            return res.redirect(303, '/user/login');
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'strict' as const,
+                path: '/',
+            };
+            res.clearCookie('jwt', cookieOptions);
+            return res.status(200).json({ message: 'Logged out successfully' });
         } catch (error) {
             const errorMessage =
                 error instanceof Error ? error.message : String(error);
-            console.log('❌ Błąd podczas wylogowania:', errorMessage);
-            throw error;
+            console.error('❌ Błąd podczas wylogowania:', errorMessage);
+            throw new Error(`Logout failed: ${errorMessage}`);
         }
     }
 

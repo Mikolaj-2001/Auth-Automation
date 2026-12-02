@@ -45,7 +45,11 @@ describe('AuthServiceService', () => {
     userModel = { find: jest.fn(), findById: jest.fn(), findOne: jest.fn(), deleteOne: jest.fn() };
     jwtService = { sign: jest.fn().mockReturnValue('signed-token'), verify: jest.fn() };
     configService = {
-      get: jest.fn((key: string) => (key === 'JWT_AUTH_TOKEN' ? 'secret' : undefined)),
+      get: jest.fn((key: string) => {
+        if (key === 'JWT_AUTH_TOKEN') return 'secret';
+        if (key === 'IP_HASH_SECRET') return 'ip-secret';
+        return undefined;
+      }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -354,6 +358,54 @@ describe('AuthServiceService', () => {
 
       await expect(service.registerNewIp(authId, '203.0.113.10')).rejects.toThrow(
         'Authentication data not found',
+      );
+    });
+  });
+
+  describe('updateLoginIp', () => {
+    it('updates login IP and known IPs for existing userRefID', async () => {
+      const userRefID = `${VALID_ID}@1`;
+      const ip = '203.0.113.10';
+      const mockReq = {
+        ip: ip,
+        headers: { 'x-forwarded-for': '', 'cf-connecting-ip': '' },
+      };
+      dataAuthModel.findById.mockReturnValue(execResolving({ _id: VALID_ID, knownIpHashes: [] }));
+      dataAuthModel.updateOne.mockResolvedValue({ matchedCount: 1, modifiedCount: 1 });
+
+      const result = await service.updateLoginIp(userRefID, mockReq);
+
+      expect(result.newIp).toBe(true);
+      expect(typeof result.ipIdentifier).toBe('string');
+      expect(dataAuthModel.updateOne).toHaveBeenCalledWith(
+        { _id: VALID_ID },
+        expect.objectContaining({
+          $addToSet: expect.any(Object),
+          $set: expect.objectContaining({
+            lastLoginIp: ip,
+            lastLoginDate: expect.any(Date),
+          }),
+        }),
+      );
+    });
+
+    it('throws when auth data not found', async () => {
+      const userRefID = `${VALID_ID}@1`;
+      dataAuthModel.findById.mockReturnValue(execResolving(null));
+
+      await expect(service.updateLoginIp(userRefID, { ip: '203.0.113.10', headers: {} })).rejects.toThrow(
+        'Authentication data not found',
+      );
+    });
+
+    it('throws when update fails', async () => {
+      const userRefID = `${VALID_ID}@1`;
+      const mockReq = { ip: '203.0.113.10', headers: {} };
+      dataAuthModel.findById.mockReturnValue(execResolving({ _id: VALID_ID, knownIpHashes: [] }));
+      dataAuthModel.updateOne.mockResolvedValue({ matchedCount: 0 });
+
+      await expect(service.updateLoginIp(userRefID, mockReq)).rejects.toThrow(
+        'Failed to update login IP',
       );
     });
   });
