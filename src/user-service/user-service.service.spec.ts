@@ -120,12 +120,18 @@ describe('UserServiceService', () => {
       Surname: 'testSurname',
       email: 'test@example.com',
       password: 'testPassword',
+      PersonalID: personalID,
     };
     const makeAuthDTO = () => ({
+      knownIpHashes: [],
+      lastLoginIp: '',
+      lastLoginDate: new Date(),
       userAuthID: 0,
       Name: 'testName',
+      Surname: 'testSurname',
       email: 'test@example.com',
       userRefID: 'testUserRefID',
+      encryptionKey: '',
     });
 
     it('creates the auth record and the user when the personal ID matches', async () => {
@@ -137,23 +143,22 @@ describe('UserServiceService', () => {
       saveUser.mockResolvedValue({ userRefID: 'auth1@3' });
       const authDTO = makeAuthDTO();
 
-      const result = await service.createUser(userDTO, authDTO, personalID);
+      const result = await service.createUser(userDTO, authDTO);
 
       expect(authDTO.userAuthID).toBe(expectedAuthID(0.5));
       expect(authModel).toHaveBeenCalledWith(authDTO);
       expect(userModel).toHaveBeenCalledWith({
         ...userDTO,
-        personalID,
         userRefID: 'auth1@3',
       });
       expect(saveUser).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ userRefID: 'auth1@3' });
+      expect(result).toEqual({ user: expect.objectContaining({ userRefID: 'auth1@3' }), auth: { _id: 'auth1' }, userAuthID: expectedAuthID(0.5) });
     });
 
     it('rejects when no personal ID was registered', async () => {
       personalIDService.getUserPersonalID.mockReturnValue([]);
 
-      await expect(service.createUser(userDTO, makeAuthDTO(), personalID)).rejects.toThrow(
+      await expect(service.createUser(userDTO, makeAuthDTO())).rejects.toThrow(
         UnauthorizedException,
       );
       expect(authModel).not.toHaveBeenCalled();
@@ -163,7 +168,7 @@ describe('UserServiceService', () => {
     it('rejects when the personal ID does not match the registered one', async () => {
       personalIDService.getUserPersonalID.mockReturnValue([storedPersonalID(999)]);
 
-      await expect(service.createUser(userDTO, makeAuthDTO(), personalID)).rejects.toThrow(
+      await expect(service.createUser(userDTO, makeAuthDTO())).rejects.toThrow(
         UnauthorizedException,
       );
       expect(saveAuth).not.toHaveBeenCalled();

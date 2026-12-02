@@ -183,9 +183,20 @@ export class UserControllerController {
 
             await this.authService.generateJwtToken(userLoggingIn.email, res, req);
             await this.authService.updateLoginIp(user.userRefID, req);
+            
+            const userObj = user.toObject();
+            const authObj = authData.toObject();
+            
             return res.render('PageView/userAuthTemplate', {
-                user: user.toObject(),//pomaga to w renderowaniu danych użytkownika w szablonie
-                auth: authData.toObject(),
+                user: {
+                    ...userObj,
+                    userAuthID: authObj.userAuthID,
+                },
+                auth: authObj,
+                ipInfo: {
+                    lastLoginIp: authObj.lastLoginIp,
+                    ipHash: authObj.knownIpHashes?.[0]?.split('|')[0] || 'N/A',
+                },
                 email: userLoggingIn.email,
                 _id: user._id,
             });

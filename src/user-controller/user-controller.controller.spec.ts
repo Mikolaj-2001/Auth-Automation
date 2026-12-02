@@ -271,7 +271,13 @@ describe('UserControllerController', () => {
       const authData = {
         _id: 'auth1',
         userAuthID: 1234567890123456,
-        toObject: jest.fn().mockReturnValue({ userAuthID: 1234567890123456 }),
+        lastLoginIp: '192.168.1.1',
+        knownIpHashes: ['hash1|timestamp1'],
+        toObject: jest.fn().mockReturnValue({ 
+          userAuthID: 1234567890123456,
+          lastLoginIp: '192.168.1.1',
+          knownIpHashes: ['hash1|timestamp1'],
+        }),
       };
 
       authService.validateCredentials.mockResolvedValue(user);
@@ -288,6 +294,12 @@ describe('UserControllerController', () => {
         'PageView/userAuthTemplate',
         expect.objectContaining({
           email: 'test@example.com',
+          user: expect.objectContaining({
+            userAuthID: 1234567890123456,
+          }),
+          ipInfo: expect.objectContaining({
+            lastLoginIp: '192.168.1.1',
+          }),
         }),
       );
     });

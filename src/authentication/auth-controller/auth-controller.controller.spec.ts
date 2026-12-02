@@ -67,13 +67,14 @@ describe('AuthController', () => {
       expect(result.createAuthModel).toEqual({
         knownIpHashes: [],
         lastLoginIp: '',
-        lastLoginDate: '',
+        lastLoginDate: expect.any(Date),
         userID: expect.any(String),
         userAuthID: 42,
-        name: '',
-        surname: '',
+        Name: '',
+        Surname: '',
         email: '',
         userRefID: '',
+        encryptionKey: '',
       });
       expect(Types.ObjectId.isValid(result.createAuthModel.userID)).toBe(true);
     });
@@ -103,8 +104,8 @@ describe('AuthController', () => {
       expect(result.user).toBe(user);
       expect(result.authorisation).toBeUndefined();
       expect(result.createAuthModel).toMatchObject({
-        name: 'Jan',
-        surname: 'Kowalski',
+        Name: 'Jan',
+        Surname: 'Kowalski',
         userRefID: 'ref@1',
         email: '',
       });
@@ -132,8 +133,8 @@ describe('AuthController', () => {
       expect(authService.createAuth).toHaveBeenCalledWith(result.createAuthModel);
       expect(result.createAuthModel).toMatchObject({
         userAuthID: 42,
-        name: 'Jan',
-        surname: 'Kowalski',
+        Name: 'Jan',
+        Surname: 'Kowalski',
         email: 'a@b.com',
         userRefID: 'ref@1',
       });
@@ -164,7 +165,7 @@ describe('AuthController', () => {
 
       expect(result.createAuthModel.knownIpHashes).toEqual(['hash1']);
       expect(result.createAuthModel.lastLoginIp).toBe('203.0.113.10');
-      expect(result.createAuthModel.lastLoginDate).toBe(existingAuth.lastLoginDate.toString());
+      expect(result.createAuthModel.lastLoginDate).toEqual(existingAuth.lastLoginDate);
       expect(result.createAuthModel.userAuthID).toBe(123);
     });
 

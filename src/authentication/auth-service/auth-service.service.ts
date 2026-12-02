@@ -163,9 +163,12 @@ export class AuthServiceService {
   }
 
   public hashIp(ip: string): string {
+    if (!ip || typeof ip !== 'string') {
+      throw new Error('Invalid IP address provided to hashIp');
+    }
     return createHmac('sha256', this.configService.get<string>('IP_HASH_SECRET') ?? '')
       .update(ip)
-      .digest('hex');// Zwracamy skrót IP w formie szesnastkowej, aby nie przechowywać go w postaci jawnej
+      .digest('hex');
   }
 
   private readonly accurateTimeStamp = new Date().toISOString().replace(
@@ -193,7 +196,11 @@ export class AuthServiceService {
     }
 
     const claimedIp = await this.getIPAddresses(req);
-    const clientIP = claimedIp[0];
+    const clientIP = claimedIp[0] || req.ip || '127.0.0.1';
+
+    if (!clientIP) {
+      throw new UnauthorizedException('Could not determine client IP address');
+    }
 
     const ipHash = this.hashIp(clientIP);
     const ipIdentifier = `${ipHash}|${this.accurateTimeStamp}`;
@@ -223,7 +230,11 @@ export class AuthServiceService {
     }
 
     const claimedIp = await this.getIPAddresses(req);
-    const clientIP = claimedIp[0];
+    const clientIP = claimedIp[0] || req.ip || '127.0.0.1';
+
+    if (!clientIP) {
+      throw new UnauthorizedException('Could not determine client IP address');
+    }
 
     const ipHash = this.hashIp(clientIP);
     const ipIdentifier = `${ipHash}|${this.accurateTimeStamp}`;

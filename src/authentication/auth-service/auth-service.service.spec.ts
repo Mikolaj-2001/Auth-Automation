@@ -74,26 +74,32 @@ describe('AuthServiceService', () => {
     const dto = {
       userAuthID: 1,
       userID: VALID_ID,
-      name: 'Test',
-      surname: 'User',
+      Name: 'Test',
+      Surname: 'User',
       email: 'test@example.com',
       userRefID: `${VALID_ID}@1`,
       knownIpHashes: [],
       lastLoginIp: '127.0.0.1',
       lastLoginDate: new Date(),
+      encryptionKey: 'some-key',
     } as any;
 
     it('maps the DTO to the DataAuth schema and saves it', async () => {
-      saveAuth.mockResolvedValue({ id: 1, name: 'Test Auth' });
+      saveAuth.mockResolvedValue({ id: 1, Name: 'Test' });
 
-      await expect(service.createAuth(dto)).resolves.toEqual({ id: 1, name: 'Test Auth' });
+      await expect(service.createAuth(dto)).resolves.toEqual({ id: 1, Name: 'Test' });
 
       expect(dataAuthModel).toHaveBeenCalledWith({
-        userId: new Types.ObjectId(VALID_ID),
+        knownIpHashes: [],
+        lastLoginIp: '127.0.0.1',
+        lastLoginDate: dto.lastLoginDate,
+        userID: new Types.ObjectId(VALID_ID),
         userAuthID: 1,
-        name: 'Test',
+        Name: 'Test',
+        Surname: 'User',
         email: 'test@example.com',
         userRefID: `${VALID_ID}@1`,
+        encryptionKey: 'some-key',
       });
       expect(saveAuth).toHaveBeenCalledTimes(1);
     });
@@ -215,10 +221,11 @@ describe('AuthServiceService', () => {
 
     it('signs a token and stores it in an httpOnly cookie', async () => {
       const user = makeUser('a@b.com', 'pw');
-      const ip = '203.0.113.10';
+      const mockReq = { ip: '203.0.113.10', headers: {} };
       userModel.find.mockResolvedValue([user]);
+      jest.spyOn(service, 'getIPAddressesTK' as any).mockResolvedValue(['203.0.113.10']);
 
-      await service.generateJwtToken('a@b.com', res as any, ip);
+      await service.generateJwtToken('a@b.com', res as any, mockReq);
 
       expect(jwtService.sign).toHaveBeenCalledWith(
         {
@@ -226,7 +233,7 @@ describe('AuthServiceService', () => {
           userName: user.userName,
           surname: user.Surname,
           userRefID: user.userRefID,
-          ipIdentifier: ip,
+          ipIdentifier: '203.0.113.10',
         },
         expect.objectContaining({
           secret: 'secret',
@@ -247,9 +254,11 @@ describe('AuthServiceService', () => {
       configService.get.mockImplementation((key: string) =>
         key === 'JWT_AUTH_TOKEN_EXPIRES_IN' ? '15m' : 'secret',
       );
-      userModel.find.mockResolvedValue([makeUser('a@b.com', 'pw')]);//pw oznacza hasło użytkownika
+      const mockReq = { ip: '203.0.113.10', headers: {} };
+      userModel.find.mockResolvedValue([makeUser('a@b.com', 'pw')]);
+      jest.spyOn(service, 'getIPAddressesTK' as any).mockResolvedValue(['203.0.113.10']);
 
-      await service.generateJwtToken('a@b.com', res as any, '203.0.113.10');
+      await service.generateJwtToken('a@b.com', res as any, mockReq);
 
       expect(jwtService.sign).toHaveBeenCalledWith(
         expect.anything(),
@@ -258,9 +267,10 @@ describe('AuthServiceService', () => {
     });
 
     it('throws and sets no cookie when the user does not exist', async () => {
+      const mockReq = { ip: '203.0.113.10', headers: {} };
       userModel.find.mockResolvedValue([]);
 
-      await expect(service.generateJwtToken('nobody@b.com', res as any, '203.0.113.10')).rejects.toThrow(
+      await expect(service.generateJwtToken('nobody@b.com', res as any, mockReq)).rejects.toThrow(
         UnauthorizedException,
       );
       expect(jwtService.sign).not.toHaveBeenCalled();
@@ -272,14 +282,16 @@ describe('AuthServiceService', () => {
       process.env.NODE_ENV = 'production';
       
       const user = makeUser('a@b.com', 'pw');
+      const mockReq = { ip: '203.0.113.10', headers: {} };
       userModel.find.mockResolvedValue([user]);
+      jest.spyOn(service, 'getIPAddressesTK' as any).mockResolvedValue(['203.0.113.10']);
 
-      await service.generateJwtToken('a@b.com', res as any, '203.0.113.10');
+      await service.generateJwtToken('a@b.com', res as any, mockReq);
 
       expect(res.cookie).toHaveBeenCalledWith(
         'jwt',
         expect.anything(),
-        expect.objectContaining({ secure: true }),// ensure secure cookie in production environment
+        expect.objectContaining({ secure: true }),
       );
 
       process.env.NODE_ENV = original;
@@ -310,15 +322,19 @@ describe('AuthServiceService', () => {
     it('stores a new IP hash and updates login information', async () => {
       const authId = new Types.ObjectId(VALID_ID);
       const ip = '203.0.113.10';
-      dataAuthModel.findById.mockResolvedValue({ knownIpHashes: [] });
+      const mockReq = { ip: ip, headers: {} };
+      const mockDto = { userID: authId } as any;
+      
+      dataAuthModel.findOne.mockResolvedValue({ knownIpHashes: [] });
       dataAuthModel.updateOne.mockResolvedValue({ matchedCount: 1, modifiedCount: 1 });
+      jest.spyOn(service, 'getIPAddresses' as any).mockResolvedValue([ip]);
 
-      const result = await service.registerNewIp(authId, ip);
+      const result = await service.registerNewIp(authId, mockDto, mockReq);
 
       expect(result.newIp).toBe(true);
       expect(typeof result.ipIdentifier).toBe('string');
       expect(dataAuthModel.updateOne).toHaveBeenCalledWith(
-        { _id: authId },
+        { userID: authId },
         expect.objectContaining({
           $addToSet: expect.any(Object),
           $set: expect.objectContaining({
@@ -332,31 +348,42 @@ describe('AuthServiceService', () => {
     it('does not mark IP as new when it already exists', async () => {
       const authId = new Types.ObjectId(VALID_ID);
       const ip = '203.0.113.10';
+      const mockReq = { ip: ip, headers: {} };
+      const mockDto = { userID: authId } as any;
       const ipHash = service.hashIp(ip);
       const knownIpIdentifier = `${ipHash}|2024-01-01T00:00:00.000000Z`;
-      dataAuthModel.findById.mockResolvedValue({ knownIpHashes: [knownIpIdentifier] });
+      
+      dataAuthModel.findOne.mockResolvedValue({ knownIpHashes: [knownIpIdentifier] });
       dataAuthModel.updateOne.mockResolvedValue({ matchedCount: 1, modifiedCount: 0 });
+      jest.spyOn(service, 'getIPAddresses' as any).mockResolvedValue([ip]);
 
-      const result = await service.registerNewIp(authId, ip);
+      const result = await service.registerNewIp(authId, mockDto, mockReq);
 
       expect(result.newIp).toBe(false);
     });
 
     it('throws when the auth document is not found', async () => {
       const authId = new Types.ObjectId(VALID_ID);
-      dataAuthModel.findById.mockResolvedValue(null);
+      const mockReq = { ip: '203.0.113.10', headers: {} };
+      const mockDto = { userID: authId } as any;
+      
+      dataAuthModel.findOne.mockResolvedValue(null);
 
-      await expect(service.registerNewIp(authId, '203.0.113.10')).rejects.toThrow(
+      await expect(service.registerNewIp(authId, mockDto, mockReq)).rejects.toThrow(
         'Authentication failed',
       );
     });
 
     it('throws when the update does not match any documents', async () => {
       const authId = new Types.ObjectId(VALID_ID);
-      dataAuthModel.findById.mockResolvedValue({ knownIpHashes: [] });
+      const mockReq = { ip: '203.0.113.10', headers: {} };
+      const mockDto = { userID: authId } as any;
+      
+      dataAuthModel.findOne.mockResolvedValue({ knownIpHashes: [] });
       dataAuthModel.updateOne.mockResolvedValue({ matchedCount: 0 });
+      jest.spyOn(service, 'getIPAddresses' as any).mockResolvedValue(['203.0.113.10']);
 
-      await expect(service.registerNewIp(authId, '203.0.113.10')).rejects.toThrow(
+      await expect(service.registerNewIp(authId, mockDto, mockReq)).rejects.toThrow(
         'Authentication data not found',
       );
     });
@@ -372,6 +399,8 @@ describe('AuthServiceService', () => {
       };
       dataAuthModel.findById.mockReturnValue(execResolving({ _id: VALID_ID, knownIpHashes: [] }));
       dataAuthModel.updateOne.mockResolvedValue({ matchedCount: 1, modifiedCount: 1 });
+      
+      jest.spyOn(service, 'getIPAddresses' as any).mockResolvedValue([ip]);
 
       const result = await service.updateLoginIp(userRefID, mockReq);
 
@@ -403,6 +432,8 @@ describe('AuthServiceService', () => {
       const mockReq = { ip: '203.0.113.10', headers: {} };
       dataAuthModel.findById.mockReturnValue(execResolving({ _id: VALID_ID, knownIpHashes: [] }));
       dataAuthModel.updateOne.mockResolvedValue({ matchedCount: 0 });
+      
+      jest.spyOn(service, 'getIPAddresses' as any).mockResolvedValue(['203.0.113.10']);
 
       await expect(service.updateLoginIp(userRefID, mockReq)).rejects.toThrow(
         'Failed to update login IP',
@@ -456,13 +487,13 @@ describe('AuthServiceService', () => {
   describe('deleteSelection', () => {
     const dto = { userAuthID: 1, userId: VALID_ID } as any;
 
-    it('deletes by userAuthID and userId', async () => {
+    it('deletes by userAuthID and userID', async () => {
       dataAuthModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
 
       await expect(service.deleteSelection(dto)).resolves.toEqual({ deletionResult: true });
       expect(dataAuthModel.deleteOne).toHaveBeenCalledWith({
         userAuthID: 1,
-        userId: VALID_ID,
+        userID: VALID_ID,
       });
     });
 
