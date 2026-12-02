@@ -53,6 +53,11 @@ export class DataAuth extends Document {
   @Prop({ unique: true })
   @IsNotEmpty()
   @IsString()
+  Surname!: string;
+
+  @Prop({ unique: true })
+  @IsNotEmpty()
+  @IsString()
   @IsEmail()
   email!: string;
 

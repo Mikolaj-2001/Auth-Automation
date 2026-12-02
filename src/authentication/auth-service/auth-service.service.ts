@@ -32,6 +32,7 @@ export class AuthServiceService {
       userID: new Types.ObjectId(dto.userID),
       userAuthID: dto.userAuthID,
       Name: dto.Name,
+      Surname: dto.Surname,
       email: dto.email,
       userRefID: dto.userRefID,
       encryptionKey: dto.encryptionKey,
