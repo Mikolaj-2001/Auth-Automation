@@ -259,11 +259,12 @@ describe('UserServiceService', () => {
     });
 
     it('findUserByAuthID queries by userAuthID', async () => {
-      const user = { userAuthID: 1684559786245578 };
+      const userAuthID = expectedAuthID(0.5);//0.5 oznacza prawdopodobieństwo wygenerowania tego ID,czyli istnieje 50% szans, że taki ID zostanie wygenerowany
+      const user = { userAuthID };
       userModel.findOne.mockReturnValue(leanExecResolving(user));//leanExecResolving zwraca obiekt z metodą exec, który rozwiązuje się do podanego użytkownika, co symuluje zachowanie Mongoose w testach
 
-      await expect(service.findUserByAuthID(1684559786245578)).resolves.toBe(user);
-      expect(userModel.findOne).toHaveBeenCalledWith({ userAuthID: 1684559786245578 });
+      await expect(service.findUserByAuthID(userAuthID)).resolves.toBe(user);
+      expect(userModel.findOne).toHaveBeenCalledWith({ userAuthID });
     });
   });
 
