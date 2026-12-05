@@ -27,6 +27,7 @@ describe('UserServiceService', () => {
     findById: jest.Mock;
     findByIdAndUpdate: jest.Mock;
     findByIdAndDelete: jest.Mock;
+    countDocuments: jest.Mock;
   };
   let authModel: jest.Mock & { exists: jest.Mock; findByIdAndDelete: jest.Mock };//exists checks if a userAuthID already exists in the database
   let personalIDService: { getUserPersonalID: jest.Mock; registerPersonalID: jest.Mock };
@@ -43,6 +44,7 @@ describe('UserServiceService', () => {
         findById: jest.fn(),
         findByIdAndUpdate: jest.fn(),
         findByIdAndDelete: jest.fn(),
+        countDocuments: jest.fn().mockResolvedValue(0),
       },
     );
     authModel = Object.assign(

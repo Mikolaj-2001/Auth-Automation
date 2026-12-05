@@ -118,7 +118,7 @@ export class UserControllerController {
             email: (authData as any).getDecryptedEmail(),
             Name: (authData as any).getDecryptedName(),
             Surname: (authData as any).getDecryptedSurname(),
-            lastLoginIp: authData.lastLoginIp,
+            lastLoginIp: authData.lastLoginIp,//tu dodajemy te informacje o ostatnim logowaniu użytkownika ponieważ mogą być potrzebne w interfejsie użytkownika
             lastLoginDate: authData.lastLoginDate,
         });
     }
@@ -195,7 +195,7 @@ export class UserControllerController {
                 auth: authObj,
                 ipInfo: {
                     lastLoginIp: authObj.lastLoginIp,
-                    ipHash: authObj.knownIpHashes?.[0]?.split('|')[0] || 'N/A',
+                    ipHash: authObj.knownIpHashes?.[0]?.split('|')[0] || 'N/A',//N/A oznacza brak dostępnych informacji o IP
                 },
                 email: userLoggingIn.email,
                 _id: user._id,

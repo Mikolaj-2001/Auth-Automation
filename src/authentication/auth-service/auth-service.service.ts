@@ -172,7 +172,7 @@ export class AuthServiceService {
   }
 
   private readonly accurateTimeStamp = new Date().toISOString().replace(
-    /\.(\d{3})Z$/,
+    /\.(\d{3})Z$/,//ta sekwencja ustawia dokładny znacznik czasu z milisekundami
     (_, milliseconds) => `.${milliseconds}000000Z`,
   );
 
@@ -307,26 +307,14 @@ export class AuthServiceService {
       if (!user) {
         throw new UnauthorizedException('User does not exist');
       }
-      if (user) {
-        prompt("You are about to delete the user!");
-        if (!confirm("Are you sure you want to continue?")) {
-          await fetch('auth/delete', {
-            method: 'DELETE',
-            body: JSON.stringify({ email, AuthID }),
-            headers: {//to służy do ustawienia nagłówków żądania HTTP, aby serwer wiedział, jakiego typu dane otrzymuje
-              'Content-Type': 'application/json',//tutaj ustawiamy nagłówek, aby serwer wiedział, że przesyłamy dane w formacie JSON
-            },
-          });
-          return; // Exit the function if the user cancels
-        }
-        await this.userModel.deleteOne({ email, AuthID });
-      }
+      await this.userModel.deleteOne({ email, AuthID });
+      return { deletionResult: true };
     } catch (error) {
       throw new UnauthorizedException('Error occurred while deleting the user');
     }
   }
-}
 
-function createIndexes(arg0: string) {
-  throw new Error('Function not implemented.');
+  createIndexes(arg0: string) {
+    throw new Error('Function not implemented.');
+  }
 }
