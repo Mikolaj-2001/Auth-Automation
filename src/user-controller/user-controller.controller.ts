@@ -78,7 +78,6 @@ export class UserControllerController {
                 email,
                 userRefID: new Types.ObjectId().toString(),
                 userId: new Types.ObjectId(),
-                encryptionKey: '',
             };
 
             const newUser = await this.userService.createUser(
@@ -183,13 +182,14 @@ export class UserControllerController {
 
             await this.authService.generateJwtToken(userLoggingIn.email, res, req);
             await this.authService.updateLoginIp(user.userRefID, req);
-            
+
             const userObj = user.toObject();
             const authObj = authData.toObject();
-            
+
             return res.render('PageView/userAuthTemplate', {
                 user: {
                     ...userObj,
+                    email: userLoggingIn.email,
                     userAuthID: authObj.userAuthID,
                 },
                 auth: authObj,
@@ -249,7 +249,7 @@ export class UserControllerController {
         await this.authService.deleteUser(
             authData.email,
             authData.userAuthID,
-            { userAuthID: authData.userAuthID, userId: authData.userId },
+            { userAuthID: authData.userAuthID, userRefID: authData.userRefID },
         );
         return res.redirect(303, '/user/register');
     }

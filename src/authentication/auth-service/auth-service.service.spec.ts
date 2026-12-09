@@ -233,7 +233,9 @@ describe('AuthServiceService', () => {
           userName: user.userName,
           surname: user.Surname,
           userRefID: user.userRefID,
-          ipIdentifier: '203.0.113.10',
+          ip: expect.stringMatching(
+            new RegExp(`^${service.hashIp('203.0.113.10')}\\|\\d+$`),
+          ),
         },
         expect.objectContaining({
           secret: 'secret',
@@ -485,15 +487,15 @@ describe('AuthServiceService', () => {
   });
 
   describe('deleteSelection', () => {
-    const dto = { userAuthID: 1, userId: VALID_ID } as any;
+    const dto = { userAuthID: 1, userRefID: `${VALID_ID}@1` };
 
-    it('deletes by userAuthID and userID', async () => {
+    it('deletes by userAuthID and userRefID', async () => {
       dataAuthModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
 
       await expect(service.deleteSelection(dto)).resolves.toEqual({ deletionResult: true });
       expect(dataAuthModel.deleteOne).toHaveBeenCalledWith({
         userAuthID: 1,
-        userID: VALID_ID,
+        userRefID: dto.userRefID,
       });
     });
 

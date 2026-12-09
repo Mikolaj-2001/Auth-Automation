@@ -140,7 +140,7 @@ describe('UserServiceService', () => {
       personalIDService.getUserPersonalID.mockReturnValue([storedPersonalID(personalID)]);
       jest.spyOn(Math, 'random').mockReturnValue(0.5);
       authModel.exists.mockResolvedValue(null);
-      userModel.createIndexes.mockResolvedValue(3);
+      userModel.countDocuments.mockResolvedValue(2);
       saveAuth.mockResolvedValue({ _id: 'auth1' });
       saveUser.mockResolvedValue({ userRefID: 'auth1@3' });
       const authDTO = makeAuthDTO();
@@ -149,6 +149,7 @@ describe('UserServiceService', () => {
 
       expect(authDTO.userAuthID).toBe(expectedAuthID(0.5));
       expect(authModel).toHaveBeenCalledWith(authDTO);
+      expect(userModel.countDocuments).toHaveBeenCalledWith();
       expect(userModel).toHaveBeenCalledWith({
         ...userDTO,
         userRefID: 'auth1@3',

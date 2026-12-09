@@ -30,7 +30,7 @@ describe('AuthController', () => {
     userService = {
       findAllUsers: jest.fn().mockResolvedValue([]),
       findUserByRefId: jest.fn(),
-      generateUserAuthID: jest.fn().mockResolvedValue(42),//42 to przykładowy zwracany identyfikator autoryzacji użytkownika
+      generateUserAuthID: jest.fn().mockResolvedValue(42),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -40,8 +40,8 @@ describe('AuthController', () => {
         { provide: UserServiceService, useValue: userService },
       ],
     })
-      .overrideGuard(AuthConfigMiddleware)//override the guard to always allow access during testing
-      .useValue({ canActivate: () => true })//always allow access during testing
+      .overrideGuard(AuthConfigMiddleware)
+      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get<AuthController>(AuthController);
@@ -60,7 +60,7 @@ describe('AuthController', () => {
 
       expect(userService.findAllUsers).toHaveBeenCalledWith(undefined, undefined);
       expect(userService.findUserByRefId).not.toHaveBeenCalled();
-      expect(authService.createAuth).not.toHaveBeenCalled();//not tutaj because no auth should be created when only users are fetched
+      expect(authService.createAuth).not.toHaveBeenCalled();
       expect(result.users).toBe(users);
       expect(result.user).toBeNull();
       expect(result.authorisation).toBeNull();
@@ -144,7 +144,7 @@ describe('AuthController', () => {
     it('does not create an auth when the user is not found', async () => {
       userService.findUserByRefId.mockResolvedValue(null);
 
-      const result = await controller.getUser('ref@1', 'a@b.com');//ref@1 oznacza identyfikator użytkownika przed "@",czyli część przed znakiem "@".
+      const result = await controller.getUser('ref@1', 'a@b.com');
 
       expect(authService.createAuth).not.toHaveBeenCalled();
       expect(result.authorisation).toBeUndefined();
@@ -175,20 +175,31 @@ describe('AuthController', () => {
     });
   });
 
-  describe('getAuthTemplateCongregate', () => {
+  describe('getUserAuthTemplate', () => {
     it('returns auth, user and users data for authorized request', async () => {
-      const auth = { _id: 'auth1', knownIpHashes: [] };
-      const users = [{ userName: 'A' }];//[{}] oznacza przykładową listę użytkowników
+      const auth = { 
+        _id: 'auth1', 
+        knownIpHashes: [], 
+        userRefID: 'ref@1', 
+        lastLoginIp: null, 
+        lastLoginDate: null, 
+        userAuthID: 'auth1',
+        getDecryptedEmail: () => 'test@example.com',
+        getDecryptedName: () => 'DecryptedName',
+      };
+      const user = { userName: 'A', toObject: () => ({ userName: 'A' }) };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
-      userService.findAllUsers.mockResolvedValue(users);
+      userService.findUserByRefId.mockResolvedValue(user);
 
-      const result = await controller.getAuthTemplateCongregate('ref@1', {
-        user: { userRefID: 'ref@1' },
-      });
+      const result = await controller.getUserAuthTemplate('ref@1', {});
 
       expect(result.auth).toBe(auth);
-      expect(result.users).toBe(users);
-      expect(result.user).toEqual({ userRefID: 'ref@1' });
+      expect(result.user).toMatchObject({
+        userName: 'DecryptedName',
+        email: 'test@example.com',
+        userAuthID: 'auth1',
+        _id: 'auth1',
+      });
       expect(result.ipInfo).toMatchObject({
         lastLoginIp: null,
         lastLoginDate: null,
@@ -196,89 +207,89 @@ describe('AuthController', () => {
       });
     });
 
-    it('throws when userRefID does not match', async () => {
+    it('throws when userRefID is not found', async () => {
+      authService.findAuthByUserRefID.mockResolvedValue(null);
+
       await expect(
-        controller.getAuthTemplateCongregate('ref@1', { user: { userRefID: 'other@1' } }),
-      ).rejects.toThrow('You are not authorized to view this auth template.');
+        controller.getUserAuthTemplate('ref@1', {}),
+      ).rejects.toThrow('You are unauthorized to view this auth template.');
     });
 
     it('returns ipInfo from auth when available', async () => {
       const auth = {
         _id: 'auth1',
+        userRefID: 'ref@1',
         lastLoginIp: '203.0.113.10',
         lastLoginDate: new Date('2024-01-01'),
         knownIpHashes: ['hash1', 'hash2'],
       };
+      const user = { userName: 'A', toObject: () => ({ userName: 'A' }) };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
-      userService.findAllUsers.mockResolvedValue([]);
+      userService.findUserByRefId.mockResolvedValue(user);
 
-      const result = await controller.getAuthTemplateCongregate('ref@1', {
-        user: { userRefID: 'ref@1' },
-      });
+      const result = await controller.getUserAuthTemplate('ref@1', {});
 
       expect(result.ipInfo).toMatchObject({
         lastLoginIp: '203.0.113.10',
         lastLoginDate: auth.lastLoginDate,
         knownIpCount: 2,
-        ipHistory: ['hash1', 'hash2'],
       });
     });
   });
 
   describe('updateAuth', () => {
-    const authId = new Types.ObjectId();
-    const dto = { name: 'New' } as any;
+    const authId = 'ref@1';
 
-    it('throws when the user is not authorized (userRefID mismatch)', async () => {
+    it('throws when the user is not authorized', async () => {
       authService.findAuthByUserRefID.mockResolvedValue(null);
 
       await expect(
-        controller.updateAuth(authId.toString(), dto, { user: { userRefID: 'ref@1' } }),
+        controller.updateAuth(authId, { name: 'New' } as any, { user: { userRefID: 'ref@1' } }),
       ).rejects.toThrow('You are not authorized to update this auth.');
     });
 
-    it('throws when the ID does not match auth._id', async () => {
-      const auth = { _id: new Types.ObjectId(), userRefID: 'ref@1' };
+    it('throws when the ID does not match auth.userRefID', async () => {
+      const auth = { _id: 'auth1', userRefID: 'ref@1' };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
 
       await expect(
-        controller.updateAuth(new Types.ObjectId().toString(), dto, { user: { userRefID: 'ref@1' } }),
+        controller.updateAuth('ref@2', { name: 'New' } as any, { user: { userRefID: 'ref@2' } }),
       ).rejects.toThrow('You are not authorized to update this auth.');
     });
 
     it('throws when trying to change userRefID to a different value', async () => {
-      const auth = { _id: authId, userRefID: 'ref@1' };
+      const auth = { _id: 'auth1', userRefID: 'ref@1' };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
 
       await expect(
-        controller.updateAuth(authId.toString(), { userRefID: 'other@1' }, {
+        controller.updateAuth('ref@1', { userRefID: 'other@1' }, {
           user: { userRefID: 'ref@1' },
         }),
       ).rejects.toThrow('Invalid userRefID.');
     });
 
     it('updates auth successfully and returns the updated auth', async () => {
-      const auth = { _id: authId, userRefID: 'ref@1' };
+      const auth = { _id: 'auth1', userRefID: 'ref@1' };
       const updated = { ...auth, name: 'New' };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
       authService.updateAuth.mockResolvedValue(updated);
 
-      const result = await controller.updateAuth(authId.toString(), dto, {
+      const result = await controller.updateAuth('ref@1', { name: 'New' } as any, {
         user: { userRefID: 'ref@1', id: 1 },
       });
 
       expect(result.message).toBe('Update successful.');
       expect(result.updatedAuth).toBe(updated);
       expect(result.user).toEqual({ userRefID: 'ref@1', id: 1 });
-      expect(authService.updateAuth).toHaveBeenCalledWith(authId.toString(), dto);
+      expect(authService.updateAuth).toHaveBeenCalledWith('ref@1', { name: 'New' });
     });
 
     it('returns failure message when update returns null', async () => {
-      const auth = { _id: authId, userRefID: 'ref@1' };
+      const auth = { _id: 'auth1', userRefID: 'ref@1' };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
       authService.updateAuth.mockResolvedValue(null);
 
-      const result = await controller.updateAuth(authId.toString(), dto, {
+      const result = await controller.updateAuth('ref@1', { name: 'New' } as any, {
         user: { userRefID: 'ref@1' },
       });
 
@@ -286,63 +297,61 @@ describe('AuthController', () => {
     });
 
     it('propagates service errors after authorization check', async () => {
-      const auth = { _id: authId, userRefID: 'ref@1' };
+      const auth = { _id: 'auth1', userRefID: 'ref@1' };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
       authService.updateAuth.mockRejectedValue(new Error('db error'));
 
       await expect(
-        controller.updateAuth(authId.toString(), dto, { user: { userRefID: 'ref@1' } }),
+        controller.updateAuth('ref@1', { name: 'New' } as any, { user: { userRefID: 'ref@1' } }),
       ).rejects.toThrow('db error');
     });
   });
 
   describe('deleteAuth', () => {
-    const authId = new Types.ObjectId();
-    const userId = new Types.ObjectId();
-    const dto = { userAuthID: 7, userId } as any;
+    const authId = 'ref@1';
 
     it('throws when the user is not authorized', async () => {
       authService.findAuthByUserRefID.mockResolvedValue(null);
 
       await expect(
-        controller.deleteAuth(authId.toString(), dto, { user: { userRefID: 'ref@1' } }),
+        controller.deleteAuth(authId, { userAuthID: 7, userRefID: authId } as any, { user: { userRefID: 'ref@1' } }),
       ).rejects.toThrow('You are not authorized to delete this auth.');
     });
 
-    it('throws when the ID does not match auth._id', async () => {
-      const auth = { _id: new Types.ObjectId(), userRefID: 'ref@1', userAuthID: 7, userId };
+    it('throws when the ID does not match auth.userRefID', async () => {
+      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 7 };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
 
       await expect(
-        controller.deleteAuth(authId.toString(), dto, { user: { userRefID: 'ref@1' } }),
+        controller.deleteAuth('ref@2', { userAuthID: 7, userRefID: 'ref@1' } as any, { user: { userRefID: 'ref@2' } }),
       ).rejects.toThrow('You are not authorized to delete this auth.');
     });
 
     it('throws when selection data (userAuthID) does not match', async () => {
-      const auth = { _id: authId, userRefID: 'ref@1', userAuthID: 99, userId };
+      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 99 };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
 
       await expect(
-        controller.deleteAuth(authId.toString(), dto, { user: { userRefID: 'ref@1' } }),
+        controller.deleteAuth('ref@1', { userAuthID: 7, userRefID: 'ref@1' } as any, { user: { userRefID: 'ref@1' } }),
       ).rejects.toThrow('The selection does not match your auth data.');
     });
 
-    it('throws when selection data (userId) does not match', async () => {
-      const auth = { _id: authId, userRefID: 'ref@1', userAuthID: 7, userId: new Types.ObjectId() };
+    it('throws when selection data (userRefID) does not match', async () => {
+      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 7 };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
 
       await expect(
-        controller.deleteAuth(authId.toString(), dto, { user: { userRefID: 'ref@1' } }),
+        controller.deleteAuth('ref@1', { userAuthID: 7, userRefID: 'other@1' } as any, { user: { userRefID: 'ref@1' } }),
       ).rejects.toThrow('The selection does not match your auth data.');
     });
 
     it('deletes auth successfully', async () => {
-      const auth = { _id: authId, userRefID: 'ref@1', userAuthID: 7, userId };
+      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 7 };
       const deleted = { deletionResult: true };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
       authService.deleteSelection.mockResolvedValue(deleted);
 
-      const result = await controller.deleteAuth(authId.toString(), dto, {
+      const result = await controller.deleteAuth('ref@1', { userAuthID: 7, userRefID: 'ref@1' } as any, {
         user: { userRefID: 'ref@1' },
       });
 
@@ -350,17 +359,17 @@ describe('AuthController', () => {
       expect(result.authToDelete).toBe(deleted);
       expect(authService.deleteSelection).toHaveBeenCalledWith({
         userAuthID: 7,
-        userId,
+        userRefID: 'ref@1',
       });
     });
 
     it('propagates service errors after authorization check', async () => {
-      const auth = { _id: authId, userRefID: 'ref@1', userAuthID: 7, userId };
+      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 7 };
       authService.findAuthByUserRefID.mockResolvedValue(auth);
       authService.deleteSelection.mockRejectedValue(new Error('db error'));
 
       await expect(
-        controller.deleteAuth(authId.toString(), dto, { user: { userRefID: 'ref@1' } }),
+        controller.deleteAuth('ref@1', { userAuthID: 7, userRefID: 'ref@1' } as any, { user: { userRefID: 'ref@1' } }),
       ).rejects.toThrow('db error');
     });
   });
@@ -369,13 +378,14 @@ describe('AuthController', () => {
     const dto = {
       knownIpHashes: [],
       lastLoginIp: '',
-      lastLoginDate: '',
+      lastLoginDate: new Date(),
       userID: new Types.ObjectId().toString(),
       userAuthID: 1,
-      name: 'Test',
-      surname: 'User',
+      Name: 'Test',
+      Surname: 'User',
       email: 'test@example.com',
       userRefID: 'ref@1',
+      encryptionKey: 'test-key'
     };
 
     it('creates an auth for an authenticated request', async () => {

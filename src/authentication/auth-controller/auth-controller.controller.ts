@@ -1,11 +1,11 @@
-import { Controller, Post, Body, Param, Get, Render, Query, UseGuards, Req, Delete } from '@nestjs/common';
+import { Controller, Post, Body, Param, Get, Render, Query, UseGuards, Req, Delete, Res } from '@nestjs/common';
 import { AuthServiceService } from '../auth-service/auth-service.service';
 import { AuthCreateDto } from '../../authDto/authCreate.dto';
 import { AuthUpdateDto } from '../../authDto/authUpdate.dto';
 import { AuthConfigMiddleware } from '../../auth-config-middelware/auth-config';
 import { UserServiceService } from '../../user-service/user-service.service';
-import { Types } from 'mongoose';
-import { IsMongoId, IsNumber } from 'class-validator';
+import { ObjectId, Types } from 'mongoose';
+import { IsMongoId, IsNumber, IsString } from 'class-validator';
 import { PickType } from '@nestjs/mapped-types';
 import { DataAuth } from '../../authData-schema/dataAuth.schema';
 import { LeakServiceGuard } from '../../authLeakDetection/leak-service.guard';
@@ -14,9 +14,9 @@ import { UnauthorizedException } from '@nestjs/common';
 @Controller('auth-controller')
 export class AuthControllerController { }
 
-export class deleteSelectionDTO extends PickType(DataAuth, ['userAuthID', 'userId'] as const) {//tutaj definiujemy DTO do usuwania selekcji na podstawie userAuthID i userId jako kluczowych identyfikatorów
-    @IsMongoId({ message: 'Invalid Mongo ID' })
-    readonly userId!: Types.ObjectId;// The ID of the document to be deleted
+export class deleteSelectionDTO extends PickType(DataAuth, ['userAuthID', 'userRefID'] as const) {//tutaj definiujemy DTO do usuwania selekcji na podstawie userAuthID i userId jako kluczowych identyfikatorów
+    @IsString({ message: 'Invalid userRefID' })
+    readonly userRefID!: string;// The ID of the document to be deleted
     @IsNumber({}, { message: 'Invalid userAuthID' })
     readonly userAuthID!: number;// The ID of the user associated with the auth document
 }
@@ -68,30 +68,38 @@ export class AuthController {
         };
     }
 
-    @Get('AuthTemplateCongregate/:id')
+    @Get('userAuthTemplate/:id')
     @UseGuards(AuthConfigMiddleware)
     @Render('PageView/AuthTemplateCongregate')
-    async getAuthTemplateCongregate(
+    async getUserAuthTemplate(
         @Param('id') userRefID: string,
-        @Req() req: any,
+        @Res() res: any,
     ) {
-        if (req.user?.userRefID !== userRefID) {
-            throw new UnauthorizedException('You are not authorized to view this auth template.');
-        }
         const auth = await this.authService.findAuthByUserRefID(userRefID);
 
-        const allUsers = await this.userService.findAllUsers();
+        if (!auth) {
+            throw new UnauthorizedException('You are unauthorized to view this auth template.');
+        }
+
+        const user = await this.userService.findUserByRefId(userRefID);
+        if (!user) {
+            throw new UnauthorizedException('User not found.');
+        }
 
         return {
             auth,
-            user: req.user,
-            users: allUsers,
+            user: {
+                ...user.toObject(),//tutaj konwertujemy dokument Mongoose na zwykły obiekt, aby móc dodać dodatkowe pola jak email i userName
+                email: (auth as any)?.getDecryptedEmail?.() ?? '',
+                userName: (auth as any)?.getDecryptedName?.() ?? '',
+                userAuthID: auth?.userAuthID ?? '',
+                _id: auth?._id ?? '',
+            },
             ipInfo: {
                 lastLoginIp: auth?.lastLoginIp ?? null,
                 lastLoginDate: auth?.lastLoginDate ?? null,
                 knownIpCount: auth?.knownIpHashes?.length ?? 0,
-                ipHistory: auth?.knownIpHashes ?? [],
-            },
+            }
         };
     }
 
@@ -104,9 +112,9 @@ export class AuthController {
         @Req() req: any,
     ) {
         // Rekord DataAuth zalogowanego użytkownika; id z adresu musi być jego _id
-        const ownAuth = await this.authService.findAuthByUserRefID(req.user.userRefID);
+        const ownAuth = await this.authService.findAuthByUserRefID(id);
 
-        if (!ownAuth || String(ownAuth._id) !== id) {
+        if (!ownAuth || String(ownAuth.userRefID) !== id) {
             throw new UnauthorizedException('You are not authorized to update this auth.');
         }
 
@@ -137,21 +145,21 @@ export class AuthController {
         // Rekord DataAuth zalogowanego użytkownika, z którym porównujemy dane z body
         const ownAuth = await this.authService.findAuthByUserRefID(req.user.userRefID);
 
-        if (!ownAuth || String(ownAuth._id) !== id) {
+        if (!ownAuth || String(ownAuth.userRefID) !== id) {
             throw new UnauthorizedException('You are not authorized to delete this auth.');
         }
 
         // Dane z deleteSelectionDTO muszą wskazywać dokładnie na rekord tego użytkownika
         if (
             Number(deleteSelectionDTO.userAuthID) !== ownAuth.userAuthID ||
-            String(deleteSelectionDTO.userId) !== String(ownAuth.userId)
+            String(deleteSelectionDTO.userRefID) !== String(ownAuth.userRefID)
         ) {
             throw new UnauthorizedException('The selection does not match your auth data.');
         }
 
         const authToDelete = await this.authService.deleteSelection({
             userAuthID: ownAuth.userAuthID,
-            userId: ownAuth.userId,
+            userRefID: ownAuth.userRefID,
         });
 
         return {

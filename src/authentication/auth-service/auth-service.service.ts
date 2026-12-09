@@ -126,19 +126,29 @@ export class AuthServiceService {
   //Modifikowanie struktury przyznawania tokenu JWT dla użytkownika
   async generateJwtToken(identifier: string, res: Response, req: any): Promise<void> {
     const ClaimedIP = await this.getIPAddressesTK(req);
-    const ipIdentifier = ClaimedIP[0];
+    // Fallback: ClaimedIP[0] -> req.ip -> req.socket?.remoteAddress -> 127.0.0.1
+    let ipIdentifier = ClaimedIP[0] || req.ip || req.socket?.remoteAddress || '127.0.0.1';
+    
+    // Wyczyść IPv6 wrapper jeśli to ::ffff:xxx.xxx.xxx.xxx
+    if (typeof ipIdentifier === 'string' && ipIdentifier.startsWith('::ffff:')) {
+      ipIdentifier = ipIdentifier.substring(7);
+    }
 
     const user = await this.findUserByDecryptedEmail(identifier);
     if (!user) {
       throw new UnauthorizedException('The specified user does not exist');
     }
 
+    const ipHash = this.hashIp(ipIdentifier);
+    const timestamp = Date.now().toString();
+    const ipIdentifierFormatted = `${ipHash}|${timestamp}`;
+
     const payload: Record<string, any> = {/* tutaj record służy do dynamicznego tworzenia obiektu z właściwościami */
       id: user._id,
       userName: user.userName,
       surname: user.Surname,
       userRefID: user.userRefID,
-      ipIdentifier,
+      ip: ipIdentifierFormatted,
     };
 
     const token = this.jwtService.sign(payload, {
@@ -289,7 +299,7 @@ export class AuthServiceService {
   async deleteSelection(deleteDTO: deleteSelectionDTO): Promise<number | Types.ObjectId | undefined> {
     const deletionFilter = {
       userAuthID: deleteDTO.userAuthID,
-      userID: deleteDTO.userId,
+      userRefID: deleteDTO.userRefID,
     };
     const deletionResult = await this.dataAuthModel.deleteOne(deletionFilter);
     if (deletionResult.deletedCount === 0) {

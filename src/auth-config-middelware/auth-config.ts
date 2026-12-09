@@ -28,7 +28,16 @@ export class AuthConfigMiddleware implements NestMiddleware, CanActivate {
             try {
                 console.log('Token detected on the route ' + req.originalUrl)//originalUrl to właściwa ścieżka żądania,gdzie wykryto token
                 const verifiedToken = await this.authService.verifyToken(tokendetection);
-                const trueClientIp = req.ip ?? req.socket?.remoteAddress;
+
+                const ipAddresses = await this.authService.getIPAddressesTK(req);
+                // Fallback: ipAddresses[0] -> req.ip -> req.socket?.remoteAddress -> 127.0.0.1
+                let trueClientIp = ipAddresses[0] || req.ip || req.socket?.remoteAddress || '127.0.0.1';
+                
+                // Wyczyść IPv6 wrapper jeśli to ::ffff:xxx.xxx.xxx.xxx
+                if (typeof trueClientIp === 'string' && trueClientIp.startsWith('::ffff:')) {
+                    trueClientIp = trueClientIp.substring(7);
+                }
+
                 if (!trueClientIp || typeof verifiedToken.ip !== 'string') {
                     throw new UnauthorizedException('IP address mismatch');
                 }
