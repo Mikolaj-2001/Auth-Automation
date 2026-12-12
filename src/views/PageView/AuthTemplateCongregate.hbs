@@ -49,7 +49,7 @@
                     <i class="bi bi-link-45deg welcome-icon"></i>
                     <div>
                         <small class="welcome-label">Reference ID</small>
-                        <p class="welcome-value user-id-monospace">{{user.userRefID}}</p>
+                        <p class="welcome-value user-id-monospace" id="userRefID">{{user.userRefID}}</p>
                     </div>
                 </div>
             </div>
@@ -69,7 +69,7 @@
             <h3><i class="bi bi-table"></i> User Data</h3>
         </div>
         <div class="card-body-modern table-responsive-modern">
-            <form action="/auth/user/user" method="post" id="authUsersForm">
+            <form action="/auth/user/userAuthTemplateCongregate/{{user.userRefID}}" method="get" id="authUsersForm">
                 <table class="table table-modern">
                     <thead>
                         <tr class="table-header-modern">
@@ -82,15 +82,15 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {{#each users}}
+                        {{#each dataTableView}}
                         <tr class="table-row-modern">
-                            <td data-label="Username"><strong>{{user.userName}}</strong></td>
-                            <td data-label="Email">{{user.email}}</td>
-                            <td data-label="ID"><code>{{user._id}}</code></td>
-                            <td data-label="Ref ID"><code>{{user.userRefID}}</code></td>
-                            <td data-label="Auth ID"><code>{{user.userAuthID}}</code></td>
-                            <td data-label="Last IP">{{ipInfo.lastLoginIp}}</td>
-                            <td data-label="Last Login"><code>{{ipInfo.lastLoginDate}}</code></td>
+                            <td data-label="Username"><strong>{{this.userName}}</strong></td>
+                            <td data-label="Email">{{this.email}}</td>
+                            <td data-label="ID"><code>{{this._id}}</code></td>
+                            <td data-label="Ref ID"><code>{{this.userRefID}}</code></td>
+                            <td data-label="Auth ID"><code>{{this.userAuthID}}</code></td>
+                            <td data-label="Last IP">{{this.lastLoginIp}}</td>
+                            <td data-label="Last Login"><code>{{this.lastLoginDate}}</code></td>
                         </tr>
                         {{/each}}
                     </tbody>
@@ -106,4 +106,4 @@
     </p>
 </footer>
 
-<script src="../../../public/DataView.js"></script>
+<script src="/DataView.js"></script>

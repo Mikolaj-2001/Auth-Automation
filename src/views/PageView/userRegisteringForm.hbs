@@ -73,8 +73,8 @@
             </div>
 
             <div class="form-actions-modern">
-                {{#if user.personalID}}
-                <button type="submit" class="btn btn-modern btn-info-modern" id="verifyButton"
+                {{#if user.PersonalID}}
+                <button type="button" class="btn btn-modern btn-info-modern" id="verifyButton"
                     onclick="fetchLastPersonalID()">
                     <i class="bi bi-shield-check"></i> Verify Personal ID
                 </button>
@@ -101,4 +101,4 @@
     </p>
 </footer>
 
-<script src="../../../public/personalIdFetch.js"></script>
+<script src="/personalIdFetch.js"></script>

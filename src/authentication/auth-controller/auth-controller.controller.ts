@@ -51,6 +51,7 @@ export class AuthController {
             userRefID: userRefID ?? '',
             encryptionKey: existingAuth?.encryptionKey ?? '',
         };
+
         const authorisation = user && email && !existingAuth
             ? await this.authService.createAuth(createAuthModel)
             : existingAuth;
@@ -68,12 +69,73 @@ export class AuthController {
         };
     }
 
-    @Get('userAuthTemplate/:id')
+    @Get('ip-info')
+    @UseGuards(AuthConfigMiddleware)
+    async getIpInfo(@Req() req: { user: { userRefID: string } }) {
+        const auth = await this.authService.findAuthByUserRefID(req.user.userRefID);
+        if (!auth) {
+            throw new UnauthorizedException('You are unauthorized to view this IP info.');
+        }
+        return {
+            ipInfo: {
+                lastLoginIp: auth?.lastLoginIp ?? null,
+                lastLoginDate: auth?.lastLoginDate ?? null,
+                knownIpCount: auth?.knownIpHashes?.length ?? 0,
+                ipHistory: auth?.knownIpHashes ?? [],
+            }
+        };
+    }
+
+    @Get('userAuthTemplateCongregate/:id')
     @UseGuards(AuthConfigMiddleware)
     @Render('PageView/AuthTemplateCongregate')
     async getUserAuthTemplate(
         @Param('id') userRefID: string,
-        @Res() res: any,
+    ) {
+        const auth = userRefID ? await this.authService.findAuthByUserRefID(userRefID) : null;
+
+        if (!auth) {
+            throw new UnauthorizedException('You are unauthorized to view this auth template.');
+        }
+
+        const user = await this.userService.findUserByRefId(userRefID);
+        if (!user) {
+            throw new UnauthorizedException('User not found.');
+        }
+
+        const dataTableView = {
+            _id: user?._id ?? '',
+            userName: (auth as any)?.getDecryptedUserName?.() ?? '',
+            email: (auth as any)?.getDecryptedEmail?.() ?? '',
+            userRefID: user?.userRefID ?? '',
+            userAuthID: auth?.userAuthID ?? '',
+            lastLoginIp: auth?.lastLoginIp ?? '',
+            lastLoginDate: auth?.lastLoginDate ?? '',
+        }
+
+        return {
+            dataTableView,
+            auth,
+            user: {
+                ...user.toObject(),//tutaj konwertujemy dokument Mongoose na zwykły obiekt, aby móc dodać dodatkowe pola jak email i userName
+                email: (auth as any)?.getDecryptedEmail?.() ?? '',
+                userName: (auth as any)?.getDecryptedName?.() ?? '',
+                userAuthID: auth?.userAuthID ?? '',
+                _id: auth?._id ?? '',
+            },
+            ipInfo: {
+                lastLoginIp: auth?.lastLoginIp ?? null,
+                lastLoginDate: auth?.lastLoginDate ?? null,
+                knownIpCount: auth?.knownIpHashes?.length ?? 0,
+            }
+        };
+    }
+
+    @Get('userAuthTemplate/:id')
+    @UseGuards(AuthConfigMiddleware)
+    @Render('PageView/userAuthTemplate')
+    async getUserAuthTemplateSingle(
+        @Param('id') userRefID: string,
     ) {
         const auth = await this.authService.findAuthByUserRefID(userRefID);
 
@@ -89,7 +151,7 @@ export class AuthController {
         return {
             auth,
             user: {
-                ...user.toObject(),//tutaj konwertujemy dokument Mongoose na zwykły obiekt, aby móc dodać dodatkowe pola jak email i userName
+                ...user.toObject(),
                 email: (auth as any)?.getDecryptedEmail?.() ?? '',
                 userName: (auth as any)?.getDecryptedName?.() ?? '',
                 userAuthID: auth?.userAuthID ?? '',
