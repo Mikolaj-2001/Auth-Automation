@@ -14,7 +14,7 @@
         {{/if}}
 
         <div id="authIDDetails">
-            
+
         </div>
 
         <form action="/user/register" method="POST" id="registerForm" class="modern-form">
@@ -78,14 +78,18 @@
                     onclick="fetchLastPersonalID()">
                     <i class="bi bi-shield-check"></i> Verify Personal ID
                 </button>
-                <button type="submit" class="btn btn-modern btn-primary-modern" id="registerButton">
+                <button type="submit" class="btn btn-modern btn-primary-modern" id="registerButton"
+                    style="filter: blur(10px); display:none">
                     <i class="bi bi-check-circle-fill"></i> Register
                 </button>
+
                 {{else}}
+                <p class="text-danger">Please verify your Personal ID before registering.</p>
+                {{/if}}
+
                 <button type="submit" class="btn btn-modern btn-primary-modern w-100" id="registerButton">
                     <i class="bi bi-check-circle-fill"></i> Create Account
                 </button>
-                {{/if}}
             </div>
         </form>
 
