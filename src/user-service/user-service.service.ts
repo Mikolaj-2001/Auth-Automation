@@ -23,6 +23,11 @@ export class UserServiceService {
         return providedID ? Number(JSON.parse(providedID)) : null;// Zwraca ostatni zapisany numer personal ID użytkownika lub null, jeśli nie istnieje
     }
 
+    async schemaPersonalID(): Promise<User | null> {
+        const schemaSearch = await this.userSchema.findOne({ PersonalID: { $exists: true, $nin: [null, ''] } }).sort({ createdAt: -1, _id: -1 });// Szuka ostatniego użytkownika z zapisanym PersonalID, sortując po dacie utworzenia i ID w kolejności malejącej
+        return schemaSearch ? schemaSearch : null;//$nin to operator MongoDB, który sprawdza, czy wartość nie należy do podanej tablicy (tutaj: PersonalID nie może być null ani pustym stringiem)
+    }
+
     async generateUserAuthID(): Promise<number> {
         let newAuthID: number;
         do {

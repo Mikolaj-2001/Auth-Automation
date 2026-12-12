@@ -127,7 +127,7 @@ export class UserControllerController {
 
     @Get('last-personal-id')
     async getLastPersonalID() {
-        const lastPersonalID = this.userService.personalIDInfo();
+        const lastPersonalID = await this.userService.schemaPersonalID();
         return {
             success: !!lastPersonalID,
             lastPersonalID: lastPersonalID,
