@@ -127,11 +127,12 @@ export class UserControllerController {
 
     @Get('last-personal-id')
     async getLastPersonalID() {
-        const lastPersonalID = await this.userService.schemaPersonalID();
+        const user = await this.userService.schemaPersonalID();
+        const lastPersonalID = user ? user.getDecryptedPersonalID() : null;
         return {
-            success: !!lastPersonalID,
+            success: lastPersonalID !== null,
             lastPersonalID: lastPersonalID,
-            message: lastPersonalID ? 'Personal ID retrieved successfully' : 'No Personal ID found',
+            message: lastPersonalID !== null ? 'Personal ID retrieved successfully' : 'No Personal ID found',
         };
     }
 

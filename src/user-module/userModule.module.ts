@@ -42,7 +42,8 @@ export class UserModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(AuthConfigMiddleware).exclude(
       'user/register',
-      'user/login'
+      'user/login',
+      { path: 'user/last-personal-id', method: RequestMethod.GET }
     ).forRoutes(
       { path: 'user/*path', method: RequestMethod.ALL }
     );

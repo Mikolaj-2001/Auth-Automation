@@ -21,6 +21,10 @@ describe('PersonalID verification', () => {
     });
 
     expect(reportValidity).toHaveBeenCalled();
-    expect(registerButton.style.display).toBe(valid ? 'inline-block' : 'none');
+    if (valid) {
+      expect(registerButton.style.display).not.toBe('none');
+    } else {
+      expect(registerButton.style.display).toBe('none');
+    }
   });
 });

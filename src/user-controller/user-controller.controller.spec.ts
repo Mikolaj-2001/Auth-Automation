@@ -14,6 +14,7 @@ describe('UserControllerController', () => {
   let userService: {
     createUser: jest.Mock;
     personalIDInfo: jest.Mock;
+    schemaPersonalID: jest.Mock;
   };
   let authService: {
     validateCredentials: jest.Mock;
@@ -33,6 +34,7 @@ describe('UserControllerController', () => {
     userService = {
       createUser: jest.fn(),
       personalIDInfo: jest.fn(),
+      schemaPersonalID: jest.fn(),
     };
     authService = {
       validateCredentials: jest.fn(),
@@ -234,7 +236,11 @@ describe('UserControllerController', () => {
 
   describe('getLastPersonalID', () => {
     it('returns success with lastPersonalID', async () => {
-      userService.personalIDInfo.mockReturnValue(12345);
+      userService.schemaPersonalID.mockResolvedValue({
+        getDecryptedPersonalID: jest.fn().mockReturnValue(12345),
+        password: 'encrypted',
+        encryptionKey: 'key',
+      });
 
       const result = await controller.getLastPersonalID();
 
@@ -246,7 +252,7 @@ describe('UserControllerController', () => {
     });
 
     it('returns failure when no PersonalID found', async () => {
-      userService.personalIDInfo.mockReturnValue(null);
+      userService.schemaPersonalID.mockResolvedValue(null);
 
       const result = await controller.getLastPersonalID();
 
@@ -255,6 +261,14 @@ describe('UserControllerController', () => {
         lastPersonalID: null,
         message: 'No Personal ID found',
       });
+    });
+
+    it('propagates decryption failures', async () => {
+      userService.schemaPersonalID.mockResolvedValue({
+        getDecryptedPersonalID: jest.fn(() => { throw new Error('Decryption failed'); }),
+      });
+
+      await expect(controller.getLastPersonalID()).rejects.toThrow('Decryption failed');
     });
   });
 
