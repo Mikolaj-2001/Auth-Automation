@@ -2,9 +2,10 @@ async function deleteUser() {
   const form = document.getElementById('deleteUserForm');
   const authIDInput = document.getElementById('userAuthID')?.textContent.trim();
   const userRefID = document.getElementById('userRef')?.textContent.trim();
+  const userId = document.getElementById('userId')?.textContent.trim();
 
   if (!form) return false;
-  if (!userRefID || !authIDInput) return false;
+  if (!userRefID || !authIDInput || !userId) return false;
 
   if (
     !confirm(
@@ -15,11 +16,12 @@ async function deleteUser() {
     return false; // Exit the function if the user cancels
   }
 
-  if (form && userRefID && authIDInput) {
+  if (form && userRefID && authIDInput && userId) {
     try {
-      const response = await fetch(`/auth/user/delete/${userRefID}`, {
+      const response1 = await fetch(`/auth/user/delete/${userRefID}`, {
         method: 'POST',
         body: JSON.stringify({
+          userId: userId,
           userRefID: userRefID,
           userAuthID: Number(authIDInput),
         }),
@@ -28,7 +30,8 @@ async function deleteUser() {
           'Content-Type': 'application/json', //tutaj ustawiamy nagłówek, aby serwer wiedział, że przesyłamy dane w formacie JSON
         },
       });
-      if (response.ok) {
+
+      if (response1.ok) {
         alert('User deleted successfully.');
         window.location.assign('/user/register'); //tak przechodzimy do strony odpowiedzi serwera po usunięciu użytkownika
       } else {

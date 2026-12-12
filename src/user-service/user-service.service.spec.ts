@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
+import { Types } from 'mongoose';
 import { UserServiceService } from './user-service.service';
 import { User } from '../user-schema/user.schema';
 import { DataAuth } from '../authData-schema/dataAuth.schema';
@@ -133,6 +134,7 @@ describe('UserServiceService', () => {
       Surname: 'testSurname',
       email: 'test@example.com',
       userRefID: 'testUserRefID',
+      userId: new Types.ObjectId(),
       encryptionKey: '',
     });
 
@@ -152,6 +154,7 @@ describe('UserServiceService', () => {
       expect(userModel.countDocuments).toHaveBeenCalledWith();
       expect(userModel).toHaveBeenCalledWith({
         ...userDTO,
+        _id: authDTO.userId,
         userRefID: 'auth1@3',
       });
       expect(saveUser).toHaveBeenCalledTimes(1);
@@ -259,14 +262,6 @@ describe('UserServiceService', () => {
       expect(userModel.findById).toHaveBeenCalledWith('someUserId');
     });
 
-    it('findUserByAuthID queries by userAuthID', async () => {
-      const userAuthID = expectedAuthID(0.5);//0.5 oznacza prawdopodobieństwo wygenerowania tego ID,czyli istnieje 50% szans, że taki ID zostanie wygenerowany
-      const user = { userAuthID };
-      userModel.findOne.mockReturnValue(leanExecResolving(user));//leanExecResolving zwraca obiekt z metodą exec, który rozwiązuje się do podanego użytkownika, co symuluje zachowanie Mongoose w testach
-
-      await expect(service.findUserByAuthID(userAuthID)).resolves.toBe(user);
-      expect(userModel.findOne).toHaveBeenCalledWith({ userAuthID });
-    });
   });
 
   describe('findAllUsers', () => {

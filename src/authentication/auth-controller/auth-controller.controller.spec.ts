@@ -11,8 +11,10 @@ describe('AuthController', () => {
   let authService: {
     createAuth: jest.Mock;
     findAuthByUserRefID: jest.Mock;
+    findAuthByUserID: jest.Mock;
     updateAuth: jest.Mock;
     deleteSelection: jest.Mock;
+    deleteUser: jest.Mock;
   };
   let userService: {
     findAllUsers: jest.Mock;
@@ -24,8 +26,10 @@ describe('AuthController', () => {
     authService = {
       createAuth: jest.fn(),
       findAuthByUserRefID: jest.fn(),
+      findAuthByUserID: jest.fn(),
       updateAuth: jest.fn(),
       deleteSelection: jest.fn(),
+      deleteUser: jest.fn(),
     };
     userService = {
       findAllUsers: jest.fn().mockResolvedValue([]),
@@ -308,69 +312,64 @@ describe('AuthController', () => {
   });
 
   describe('deleteAuth', () => {
-    const authId = 'ref@1';
+    const userId = new Types.ObjectId();
+    const auth = { _id: new Types.ObjectId(), userRefID: 'auth-ref', userAuthID: 7, userId };
+    const req = { user: { id: userId.toString(), userRefID: 'ref@1' } };
+    const dto = { userAuthID: 7, userRefID: 'ref@1', userId };
 
-    it('throws when the user is not authorized', async () => {
+    beforeEach(() => {
+      authService.findAuthByUserRefID.mockResolvedValue(auth);
+      authService.findAuthByUserID.mockResolvedValue(auth);
+    });
+
+    it('rejects a missing auth record', async () => {
       authService.findAuthByUserRefID.mockResolvedValue(null);
-
-      await expect(
-        controller.deleteAuth(authId, { userAuthID: 7, userRefID: authId } as any, { user: { userRefID: 'ref@1' } }),
-      ).rejects.toThrow('You are not authorized to delete this auth.');
+      await expect(controller.deleteAuth('ref@1', dto, req))
+        .rejects.toThrow('You are not authorized to delete this auth.');
+      expect(authService.deleteUser).not.toHaveBeenCalled();
     });
 
-    it('throws when the ID does not match auth.userRefID', async () => {
-      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 7 };
-      authService.findAuthByUserRefID.mockResolvedValue(auth);
-
-      await expect(
-        controller.deleteAuth('ref@2', { userAuthID: 7, userRefID: 'ref@1' } as any, { user: { userRefID: 'ref@2' } }),
-      ).rejects.toThrow('You are not authorized to delete this auth.');
+    it('rejects a reference ID from another user', async () => {
+      await expect(controller.deleteAuth('other@1', dto, req))
+        .rejects.toThrow('You are not authorized to delete this auth.');
+      expect(authService.deleteUser).not.toHaveBeenCalled();
     });
 
-    it('throws when selection data (userAuthID) does not match', async () => {
-      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 99 };
-      authService.findAuthByUserRefID.mockResolvedValue(auth);
-
-      await expect(
-        controller.deleteAuth('ref@1', { userAuthID: 7, userRefID: 'ref@1' } as any, { user: { userRefID: 'ref@1' } }),
-      ).rejects.toThrow('The selection does not match your auth data.');
+    it('rejects different auth records for the two lookups', async () => {
+      authService.findAuthByUserID.mockResolvedValue({ ...auth, _id: new Types.ObjectId() });
+      await expect(controller.deleteAuth('ref@1', dto, req))
+        .rejects.toThrow('You are not authorized to delete this auth.');
+      expect(authService.deleteUser).not.toHaveBeenCalled();
     });
 
-    it('throws when selection data (userRefID) does not match', async () => {
-      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 7 };
-      authService.findAuthByUserRefID.mockResolvedValue(auth);
-
-      await expect(
-        controller.deleteAuth('ref@1', { userAuthID: 7, userRefID: 'other@1' } as any, { user: { userRefID: 'ref@1' } }),
-      ).rejects.toThrow('The selection does not match your auth data.');
+    it.each([
+      ['userAuthID', { ...dto, userAuthID: 99 }],
+      ['userRefID', { ...dto, userRefID: 'other@1' }],
+      ['userId', { ...dto, userId: new Types.ObjectId() }],
+    ])('rejects a mismatched %s', async (_field, selection) => {
+      await expect(controller.deleteAuth('ref@1', selection, req))
+        .rejects.toThrow('The selection does not match your auth data.');
+      expect(authService.deleteUser).not.toHaveBeenCalled();
     });
 
-    it('deletes auth successfully', async () => {
-      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 7 };
+    it('deletes the authenticated user and auth record', async () => {
       const deleted = { deletionResult: true };
-      authService.findAuthByUserRefID.mockResolvedValue(auth);
-      authService.deleteSelection.mockResolvedValue(deleted);
+      authService.deleteUser.mockResolvedValue(deleted);
 
-      const result = await controller.deleteAuth('ref@1', { userAuthID: 7, userRefID: 'ref@1' } as any, {
-        user: { userRefID: 'ref@1' },
-      });
+      const result = await controller.deleteAuth('ref@1', dto, req);
 
-      expect(result.message).toBe('Deletion successful.');
-      expect(result.authToDelete).toBe(deleted);
-      expect(authService.deleteSelection).toHaveBeenCalledWith({
-        userAuthID: 7,
-        userRefID: 'ref@1',
+      expect(authService.findAuthByUserID).toHaveBeenCalledWith(req.user.id);
+      expect(authService.deleteUser).toHaveBeenCalledWith(userId, {
+        userAuthID: auth.userAuthID,
+        userRefID: auth.userRefID,
+        userId,
       });
+      expect(result.userToDelete).toBe(deleted);
     });
 
-    it('propagates service errors after authorization check', async () => {
-      const auth = { _id: 'auth1', userRefID: 'ref@1', userAuthID: 7 };
-      authService.findAuthByUserRefID.mockResolvedValue(auth);
-      authService.deleteSelection.mockRejectedValue(new Error('db error'));
-
-      await expect(
-        controller.deleteAuth('ref@1', { userAuthID: 7, userRefID: 'ref@1' } as any, { user: { userRefID: 'ref@1' } }),
-      ).rejects.toThrow('db error');
+    it('propagates deletion errors', async () => {
+      authService.deleteUser.mockRejectedValue(new Error('db error'));
+      await expect(controller.deleteAuth('ref@1', dto, req)).rejects.toThrow('db error');
     });
   });
 

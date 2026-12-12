@@ -68,7 +68,8 @@
         <div class="card-header-modern">
             <h3><i class="bi bi-table"></i> User Data</h3>
         </div>
-        <div class="card-body-modern table-responsive-modern" id="userDataTable">
+        <div class="card-body-modern table-responsive-modern" id="userDataTable"
+            style="display: none; filter: blur(10px);">
             <form action="/auth/user/userAuthTemplateCongregate/{{user.userRefID}}" method="get" id="authUsersForm">
                 <table class="table table-modern">
                     <thead>
@@ -79,11 +80,11 @@
                             <th><i class="bi bi-link-45deg"></i> Ref ID</th>
                             <th><i class="bi bi-shield-check"></i> Auth ID</th>
                             <th><i class="bi bi-globe-fill"></i> Last IP</th>
+                            <th><i class="bi bi-clock-fill"></i> Last Login</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {{#with dataTableView}}//with służy do uzyskania kontekstu obiektu dataTableView poprzez
-                        ustawienie go jako bieżącego kontekstu wewnątrz bloku
+                        {{#with dataTableView}}
                         <tr class="table-row-modern">
                             <td data-label="Username"><strong>{{this.userName}}</strong></td>
                             <td data-label="Email">{{this.email}}</td>

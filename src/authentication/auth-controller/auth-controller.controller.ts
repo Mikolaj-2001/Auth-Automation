@@ -14,11 +14,13 @@ import { UnauthorizedException } from '@nestjs/common';
 @Controller('auth-controller')
 export class AuthControllerController { }
 
-export class deleteSelectionDTO extends PickType(DataAuth, ['userAuthID', 'userRefID'] as const) {//tutaj definiujemy DTO do usuwania selekcji na podstawie userAuthID i userId jako kluczowych identyfikatorów
+export class deleteSelectionDTO extends PickType(DataAuth, ['userAuthID', 'userRefID', 'userId'] as const) {//tutaj definiujemy DTO do usuwania selekcji na podstawie userAuthID i userId jako kluczowych identyfikatorów
     @IsString({ message: 'Invalid userRefID' })
     readonly userRefID!: string;// The ID of the document to be deleted
     @IsNumber({}, { message: 'Invalid userAuthID' })
     readonly userAuthID!: number;// The ID of the user associated with the auth document
+    @IsMongoId({ message: 'Invalid userID' })
+    readonly userId!: DataAuth['userId'];// The ID of the user associated with the auth document
 }
 
 @Controller('auth/user')
@@ -155,6 +157,7 @@ export class AuthController {
                 email: (auth as any)?.getDecryptedEmail?.() ?? '',
                 userName: (auth as any)?.getDecryptedName?.() ?? '',
                 userAuthID: auth?.userAuthID ?? '',
+                userId: (user as any)?._id ?? '',
                 _id: auth?._id ?? '',
             },
             ipInfo: {
@@ -206,26 +209,33 @@ export class AuthController {
     ) {
         // Rekord DataAuth zalogowanego użytkownika, z którym porównujemy dane z body
         const ownAuth = await this.authService.findAuthByUserRefID(req.user.userRefID);
+        const ownID = await this.authService.findAuthByUserID(req.user.id);
 
-        if (!ownAuth || req.user.userRefID !== id) {
+        if (!ownAuth || req.user.userRefID !== id || !ownID || String(ownAuth._id) !== String(ownID._id)) {
             throw new UnauthorizedException('You are not authorized to delete this auth.');
         }
 
         // Dane z deleteSelectionDTO muszą wskazywać dokładnie na rekord tego użytkownika
         if (
             Number(deleteSelectionDTO.userAuthID) !== ownAuth.userAuthID ||
-            String(deleteSelectionDTO.userRefID) !== req.user.userRefID
+            String(deleteSelectionDTO.userRefID) !== req.user.userRefID ||
+            String(deleteSelectionDTO.userId) !== req.user.id
         ) {
             throw new UnauthorizedException('The selection does not match your auth data.');
         }
-        const authToDelete = await this.authService.deleteSelection({
-            userAuthID: ownAuth.userAuthID,
-            userRefID: ownAuth.userRefID,
-        });
 
+        const userToDelete = await this.authService.deleteUser(
+            ownID.userId,
+            {
+                userRefID: ownAuth.userRefID,
+                userAuthID: ownAuth.userAuthID,
+                userId: ownID.userId,
+            },
+        );
         return {
             message: 'Deletion successful.',
-            authToDelete,
+
+            userToDelete,
             user: req.user,
         };
     }

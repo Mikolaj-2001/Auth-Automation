@@ -49,6 +49,13 @@ export class AuthServiceService {
     return this.dataAuthModel.findById(authDocumentID).exec();
   }
 
+  async findAuthByUserID(userId: string): Promise<DataAuth | null> {
+    if (!Types.ObjectId.isValid(userId)) {
+      return null;
+    }
+    return this.dataAuthModel.findOne({ userId: new Types.ObjectId(userId) }).exec();
+  }
+
   async findUserByAuthIDAndEmail(
     userAuthID: number,
     email: string,
@@ -128,7 +135,7 @@ export class AuthServiceService {
     const ClaimedIP = await this.getIPAddressesTK(req);
     // Fallback: ClaimedIP[0] -> req.ip -> req.socket?.remoteAddress -> 127.0.0.1
     let ipIdentifier = ClaimedIP[0] || req.ip || req.socket?.remoteAddress || '127.0.0.1';
-    
+
     // Wyczyść IPv6 wrapper jeśli to ::ffff:xxx.xxx.xxx.xxx
     if (typeof ipIdentifier === 'string' && ipIdentifier.startsWith('::ffff:')) {
       ipIdentifier = ipIdentifier.substring(7);
@@ -309,15 +316,17 @@ export class AuthServiceService {
     //<any> oznacza rzutowanie na dowolny typ, co pozwala na obejście restrykcji typów TypeScript w tym miejscu
   }
 
-  async deleteUser(email: string, AuthID: number, deleteDTO: deleteSelectionDTO): Promise<any> {
+  async deleteUser(userId: Types.ObjectId, deleteDTO: deleteSelectionDTO): Promise<any> {
     const firstDeleteProcedure = await this.deleteSelection(deleteDTO);
-    if (firstDeleteProcedure) { return; }
+    if (!firstDeleteProcedure) {
+      throw new UnauthorizedException('Initial deletion failed');
+    }
     try {
-      const user = await this.userModel.findOne({ email, AuthID });
+      const user = await this.userModel.findOne({ _id: userId });
       if (!user) {
         throw new UnauthorizedException('User does not exist');
       }
-      await this.userModel.deleteOne({ email, AuthID });
+      await this.userModel.deleteOne({ _id: userId });
       return { deletionResult: true };
     } catch (error) {
       throw new UnauthorizedException('Error occurred while deleting the user');

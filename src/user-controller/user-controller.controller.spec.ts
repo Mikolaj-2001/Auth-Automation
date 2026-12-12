@@ -157,6 +157,7 @@ describe('UserControllerController', () => {
           Name: 'testUser',
           Surname: 'testSurname',
           email: 'test@example.com',
+          userId: expect.any(Types.ObjectId),
         }),
       );
       expect(res.redirect).toHaveBeenCalledWith(303, '/user/login');
@@ -545,7 +546,8 @@ describe('UserControllerController', () => {
       const authData = {
         email: 'test@example.com',
         userAuthID: 123,
-        userId: new Types.ObjectId(),
+        userRefID: 'ref@1',
+        userId: new Types.ObjectId(req.user.id),
       };
 
       authService.findAuthByUserRefID.mockResolvedValue(authData);
@@ -554,11 +556,12 @@ describe('UserControllerController', () => {
 
       expect(authService.findAuthByUserRefID).toHaveBeenCalledWith('ref@1');
       expect(authService.deleteUser).toHaveBeenCalledWith(
-        'test@example.com',
-        123,
-        expect.objectContaining({
-          userAuthID: 123,
-        }),
+        authData.userId,
+        {
+          userAuthID: authData.userAuthID,
+          userRefID: authData.userRefID,
+          userId: authData.userId,
+        },
       );
       expect(res.redirect).toHaveBeenCalledWith(303, '/user/register');
     });

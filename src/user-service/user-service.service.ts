@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { UnauthorizedException } from '@nestjs/common';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { User } from '../user-schema/user.schema';
 import { InjectModel } from '@nestjs/mongoose';
 import { DataAuth } from '../authData-schema/dataAuth.schema';
@@ -33,7 +33,7 @@ export class UserServiceService {
     }
 
     async createUser(userDTO: { userName: string, Surname: string, email: string, PersonalID: number, password: string },
-        authDTO: { knownIpHashes: string[], lastLoginIp: string, lastLoginDate: Date, userAuthID: number, Name: string, Surname: string, email: string, userRefID: string },
+        authDTO: { knownIpHashes: string[], lastLoginIp: string, lastLoginDate: Date, userAuthID: number, Name: string, Surname: string, email: string, userRefID: string, userId: Types.ObjectId },
     ) {
         const personalIDInference = this.personalIDInfo();
         if (!personalIDInference || personalIDInference !== userDTO.PersonalID) {
@@ -44,7 +44,7 @@ export class UserServiceService {
         authDTO.userAuthID = userAuthID;
         const createAuthModel = new this.authSchema(authDTO);
         const savedAuthModel = await createAuthModel.save();
-        const createUserModel = { ...userDTO, PersonalID: Number(userDTO.PersonalID), userRefID: `${savedAuthModel._id}@${userNumber + 1}` };
+        const createUserModel = { ...userDTO, _id: authDTO.userId, PersonalID: Number(userDTO.PersonalID), userRefID: `${savedAuthModel._id}@${userNumber + 1}` };
         const createUserModelInstance = new this.userSchema(createUserModel);
         this.newUser.push(createUserModelInstance);
         return { user: await createUserModelInstance.save(), auth: savedAuthModel, userAuthID: userAuthID };
@@ -105,10 +105,6 @@ export class UserServiceService {
 
     async findUserById(id: string): Promise<User | null> {
         return this.userSchema.findById(id).lean().exec();
-    }
-
-    async findUserByAuthID(userAuthID: number): Promise<User | null> {
-        return this.userSchema.findOne({ userAuthID }).lean().exec();
     }
 }
 

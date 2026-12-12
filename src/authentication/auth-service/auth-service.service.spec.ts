@@ -134,6 +134,23 @@ describe('AuthServiceService', () => {
     });
   });
 
+  describe('findAuthByUserID', () => {
+    it('queries the userId field', async () => {
+      const doc = { id: 'auth' };
+      dataAuthModel.findOne.mockReturnValue(execResolving(doc));
+
+      await expect(service.findAuthByUserID(VALID_ID)).resolves.toBe(doc);
+      expect(dataAuthModel.findOne).toHaveBeenCalledWith({
+        userId: new Types.ObjectId(VALID_ID),
+      });
+    });
+
+    it('rejects an invalid ID without querying', async () => {
+      await expect(service.findAuthByUserID('invalid')).resolves.toBeNull();
+      expect(dataAuthModel.findOne).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findUserByAuthIDAndEmail', () => {
     it('queries by userAuthID or email', async () => {
       const doc = { id: 'doc' };
@@ -487,7 +504,7 @@ describe('AuthServiceService', () => {
   });
 
   describe('deleteSelection', () => {
-    const dto = { userAuthID: 1, userRefID: `${VALID_ID}@1` };
+    const dto = { userAuthID: 1, userRefID: `${VALID_ID}@1`, userId: new Types.ObjectId(VALID_ID) };
 
     it('deletes by userAuthID and userRefID', async () => {
       dataAuthModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
@@ -507,20 +524,27 @@ describe('AuthServiceService', () => {
   });
 
   describe('deleteUser', () => {
-    const dto = { userAuthID: 1, userId: VALID_ID } as any;
+    const userId = new Types.ObjectId(VALID_ID);
+    const dto = { userAuthID: 1, userRefID: `${VALID_ID}@1`, userId };
 
-    it('returns early without touching users when the selection was deleted', async () => {
+    it('deletes the user by ID after deleting the selection', async () => {
       dataAuthModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
+      userModel.findOne.mockResolvedValue({ _id: userId });
+      userModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
 
-      await expect(service.deleteUser('a@b.com', 1, dto)).resolves.toBeUndefined();
-      expect(userModel.findOne).not.toHaveBeenCalled();
-      expect(userModel.deleteOne).not.toHaveBeenCalled();
+      await expect(service.deleteUser(userId, dto)).resolves.toEqual({ deletionResult: true });
+      expect(dataAuthModel.deleteOne).toHaveBeenCalledWith({
+        userAuthID: dto.userAuthID,
+        userRefID: dto.userRefID,
+      });
+      expect(userModel.findOne).toHaveBeenCalledWith({ _id: userId });
+      expect(userModel.deleteOne).toHaveBeenCalledWith({ _id: userId });
     });
 
     it('propagates the failure when the selection could not be deleted', async () => {
       dataAuthModel.deleteOne.mockResolvedValue({ deletedCount: 0 });
 
-      await expect(service.deleteUser('a@b.com', 1, dto)).rejects.toThrow(
+      await expect(service.deleteUser(userId, dto)).rejects.toThrow(
         'Selection deletion failed',
       );
     });

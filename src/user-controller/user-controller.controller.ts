@@ -247,9 +247,8 @@ export class UserControllerController {
         }
 
         await this.authService.deleteUser(
-            authData.email,
-            authData.userAuthID,
-            { userAuthID: authData.userAuthID, userRefID: authData.userRefID },
+            authData.userId as any,
+            { userAuthID: authData.userAuthID, userRefID: authData.userRefID, userId: authData.userId },
         );
         return res.redirect(303, '/user/register');
     }
