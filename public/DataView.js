@@ -33,14 +33,14 @@ async function authoriseDataView() {
           console.log('Last known IP date:', ipDate);
         }
 
-        document.getElementById('authUsersForm').style.filter = 'none';
-        document.getElementById('authUsersForm').style.display = 'block';
+        document.getElementById('userDataTable').style.filter = 'none';
+        document.getElementById('userDataTable').style.display = 'block';
       }
     } catch (error) {
       if (error instanceof Error) {
         console.error('Error fetching IP:', error.message);
-        document.getElementById('authUsersForm').style.filter = 'blur(10px)';
-        document.getElementById('authUsersForm').style.display = 'none';
+        document.getElementById('userDataTable').style.filter = 'blur(10px)';
+        document.getElementById('userDataTable').style.display = 'none';
       } else {
         return false;
       }

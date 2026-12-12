@@ -105,7 +105,7 @@ export class AuthController {
 
         const dataTableView = {
             _id: user?._id ?? '',
-            userName: (auth as any)?.getDecryptedUserName?.() ?? '',
+            userName: (auth as any)?.getDecryptedName?.() ?? '',
             email: (auth as any)?.getDecryptedEmail?.() ?? '',
             userRefID: user?.userRefID ?? '',
             userAuthID: auth?.userAuthID ?? '',
@@ -207,18 +207,17 @@ export class AuthController {
         // Rekord DataAuth zalogowanego użytkownika, z którym porównujemy dane z body
         const ownAuth = await this.authService.findAuthByUserRefID(req.user.userRefID);
 
-        if (!ownAuth || String(ownAuth.userRefID) !== id) {
+        if (!ownAuth || req.user.userRefID !== id) {
             throw new UnauthorizedException('You are not authorized to delete this auth.');
         }
 
         // Dane z deleteSelectionDTO muszą wskazywać dokładnie na rekord tego użytkownika
         if (
             Number(deleteSelectionDTO.userAuthID) !== ownAuth.userAuthID ||
-            String(deleteSelectionDTO.userRefID) !== String(ownAuth.userRefID)
+            String(deleteSelectionDTO.userRefID) !== req.user.userRefID
         ) {
             throw new UnauthorizedException('The selection does not match your auth data.');
         }
-
         const authToDelete = await this.authService.deleteSelection({
             userAuthID: ownAuth.userAuthID,
             userRefID: ownAuth.userRefID,
@@ -242,5 +241,4 @@ export class AuthController {
             createdAuth,
         };
     }
-
 }
