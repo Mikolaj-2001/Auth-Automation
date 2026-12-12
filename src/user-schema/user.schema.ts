@@ -32,6 +32,13 @@ export class User extends Document {
   @IsString()
   userRefID!: string;
 
+  @Prop({ required: true, unique: true })
+  @IsNotEmpty()
+  @IsString()
+  PersonalID!: string;
+
+  declare getDecryptedPersonalID: () => number;
+
   @Prop({ unique: true })
   @IsString()
   encryptionKey?: string; /* Klucz szyfrujący dane wprowadzane przez użytkownika */
@@ -39,8 +46,31 @@ export class User extends Document {
 
 export const UserSchema = SchemaFactory.createForClass(User);//tutaj tworzymy schemat Mongoose dla klasy User, który będzie używany do interakcji z bazą danych.
 
+function decryptField(value: string, key: string): string {
+  const decipher = crypto.createDecipheriv('aes-256-cbc', Buffer.from(key, 'utf8'), Buffer.alloc(16, 0));
+  return decipher.update(value, 'hex', 'utf8') + decipher.final('utf8');
+}
+
 UserSchema.pre('save', async function () {
-  if (!this.isModified('password') && !this.isModified('email')) {
+  const credentialsChanged = this.isModified('password') || this.isModified('email');
+  const personalIDChanged = this.isModified('PersonalID');
+  if (!credentialsChanged && !personalIDChanged) return;
+
+  let personalID = this.PersonalID;
+  if (personalID && (!personalIDChanged || this.$locals.encryptedPersonalID === personalID)) {
+    personalID = String(this.getDecryptedPersonalID());
+  }
+
+  const savePersonalID = (key: string) => {
+    if (!personalID) return;
+    const cipher = crypto.createCipheriv('aes-256-cbc', Buffer.from(key, 'utf8'), Buffer.alloc(16, 0));
+    this.PersonalID = cipher.update(personalID, 'utf8', 'hex') + cipher.final('hex');
+    this.$locals.encryptedPersonalID = this.PersonalID;//$locals to obiekt lokalny dostępny tylko w kontekście tego hooka Mongoose, używany do przechowywania tymczasowych danych
+  };
+
+  if (!credentialsChanged) {
+    if (!this.encryptionKey || !personalID) throw new Error('Personal ID or encryption key is missing');
+    savePersonalID(this.encryptionKey);
     return;
   }
   try {
@@ -109,6 +139,7 @@ UserSchema.pre('save', async function () {
       /[a-zA-Z]/.test(encryptedPassword) &&
       /[0-9]/.test(encryptedPassword)
     ) {
+      savePersonalID(randomEncryptingKey);
       return;
     } else {
       throw new Error('Error during encryption1');
@@ -119,6 +150,15 @@ UserSchema.pre('save', async function () {
   }
 });
 
+UserSchema.methods.getDecryptedPersonalID = function (): number {
+  if (!this.encryptionKey || !this.PersonalID) {
+    throw new Error('Personal ID is not available');
+  }
+  const value = Number(decryptField(this.PersonalID, this.encryptionKey));
+  if (!Number.isSafeInteger(value)) throw new Error('Invalid Personal ID');
+  return value;
+};
+
 UserSchema.methods.getDecryptedEmail = function () {
   try {
     const decipher = crypto.createDecipheriv(
@@ -126,10 +166,10 @@ UserSchema.methods.getDecryptedEmail = function () {
       Buffer.from(this.encryptionKey, 'utf8'),
       Buffer.alloc(16, 0),
     );
-    
+
     let decrypted = decipher.update(this.email, 'hex', 'utf8');
     decrypted += decipher.final('utf8');
-    
+
     return decrypted;
   } catch (error) {
     console.error('Error decrypting email:', error, 'encryptionKey length:', this.encryptionKey?.length);

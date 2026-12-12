@@ -60,7 +60,7 @@ export class UserControllerController {
                 });
             }
             const personalID = Number(PersonalID);
-            if (isNaN(personalID) || !Number.isInteger(personalID)) {
+            if (isNaN(personalID) || !Number.isInteger(personalID) || !/^\d{11}$/.test(String(PersonalID))) {
                 return res.status(400).render('PageView/userRegisteringForm', {
                     user: formUser,
                     error: 'Personal ID must be a valid number.',

@@ -326,7 +326,10 @@ export class AuthServiceService {
       if (!user) {
         throw new UnauthorizedException('User does not exist');
       }
-      await this.userModel.deleteOne({ _id: userId });
+      const deletionResult = await this.userModel.deleteOne({ _id: userId });
+      if (deletionResult.deletedCount === 0) {
+        throw new UnauthorizedException('User deletion failed');
+      }
       return { deletionResult: true };
     } catch (error) {
       throw new UnauthorizedException('Error occurred while deleting the user');

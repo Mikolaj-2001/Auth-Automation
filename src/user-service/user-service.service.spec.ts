@@ -1,15 +1,83 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { UserServiceService } from './user-service.service';
-import { User } from '../user-schema/user.schema';
+import { User, UserSchema } from '../user-schema/user.schema';
 import { DataAuth } from '../authData-schema/dataAuth.schema';
 import { PersonalIDService } from '../userDto/userRegistered.dto';
 
 const execResolving = (value: unknown) => ({ exec: jest.fn().mockResolvedValue(value) });
 const leanExecResolving = (value: unknown) => ({
   lean: jest.fn().mockReturnValue(execResolving(value)),
+});
+
+describe('PersonalID schema encryption', () => {
+  const UserModel = mongoose.model('PersonalIDSchemaTest', UserSchema);
+  const newUser = () => new UserModel({
+    userName: 'test',
+    Surname: 'test',
+    email: 'test@example.com',
+    password: 'password',
+    userRefID: 'ref',
+    PersonalID: 12345,
+  });
+
+  beforeEach(() => {
+    jest.spyOn(UserModel.collection, 'insertOne').mockResolvedValue({
+      acknowledged: true,
+      insertedId: new Types.ObjectId(),
+    });
+    jest.spyOn(UserModel.collection, 'updateOne').mockResolvedValue({
+      acknowledged: true,
+      matchedCount: 1,
+      modifiedCount: 1,
+      upsertedCount: 0,
+      upsertedId: null,
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('encrypts the numeric ID and preserves the other fields when it changes', async () => {
+    const user = newUser();
+    await user.save();
+
+    expect(user.PersonalID).not.toBe('12345');
+    expect(user.getDecryptedPersonalID()).toBe(12345);
+    expect(user.toObject()).not.toHaveProperty('personalIDIndex');
+    expect(user.toObject()).not.toHaveProperty('personalIDEncryptionKey');
+    const anotherUser = newUser();
+    await anotherUser.save();
+    expect(anotherUser.PersonalID).not.toBe(user.PersonalID);
+    expect(anotherUser.getDecryptedPersonalID()).toBe(12345);
+    const email = user.email;
+    const password = user.password;
+
+    user.set('PersonalID', 67890);
+    await user.save();
+
+    expect(user.getDecryptedPersonalID()).toBe(67890);
+    expect(user.email).toBe(email);
+    expect(user.password).toBe(password);
+
+    user.email = 'new@example.com';
+    await user.save();
+    expect(user.getDecryptedPersonalID()).toBe(67890);
+  });
+
+  it('does not encrypt the ID twice when a failed save is retried', async () => {
+    jest.mocked(UserModel.collection.insertOne)
+      .mockRejectedValueOnce(new Error('database unavailable'));
+    const user = newUser();
+
+    await expect(user.save()).rejects.toThrow('database unavailable');
+    await user.save();
+
+    expect(user.getDecryptedPersonalID()).toBe(12345);
+  });
 });
 
 // Mirrors the value produced by PersonalIDService.registerPersonalID (JSON.stringify of a string)

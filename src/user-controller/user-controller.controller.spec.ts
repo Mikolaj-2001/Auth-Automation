@@ -131,6 +131,20 @@ describe('UserControllerController', () => {
       expect(userService.createUser).not.toHaveBeenCalled();
     });
 
+    it.each([1234567890, 123456789012])('rejects a PersonalID with the wrong number of digits: %s', async (PersonalID) => {
+      await controller.newRegistering({
+        userName: 'test',
+        Surname: 'user',
+        email: 'test@example.com',
+        password: 'pass123',
+        confirmPassword: 'pass123',
+        PersonalID,
+      }, req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(userService.createUser).not.toHaveBeenCalled();
+    });
+
     it('should successfully register a user', async () => {
       const body = {
         userName: 'testUser',
@@ -138,7 +152,7 @@ describe('UserControllerController', () => {
         email: 'test@example.com',
         password: 'pass123',
         confirmPassword: 'pass123',
-        PersonalID: 12345,
+        PersonalID: 12345678901,
       };
 
       const userAuthID = 1234567890123456;
@@ -146,14 +160,14 @@ describe('UserControllerController', () => {
 
       await controller.newRegistering(body, req, res);
 
-      expect(personalIDService.registerPersonalID).toHaveBeenCalledWith(12345);
+      expect(personalIDService.registerPersonalID).toHaveBeenCalledWith(12345678901);
       expect(userService.createUser).toHaveBeenCalledWith(
         {
           userName: 'testUser',
           Surname: 'testSurname',
           email: 'test@example.com',
           password: 'pass123',
-          PersonalID: 12345,
+          PersonalID: 12345678901,
         },
         expect.objectContaining({
           Name: 'testUser',
@@ -163,8 +177,7 @@ describe('UserControllerController', () => {
         }),
       );
       expect(res.set).toHaveBeenCalledWith('Cache-Control', 'no-store');
-      expect(res.render).toHaveBeenCalledWith('PageView/userLogIn', {
-        user: { email: body.email },
+      expect(res.render).toHaveBeenCalledWith('PageView/authIDView', {
         registrationAuthID: userAuthID,
       });
       expect(res.redirect).not.toHaveBeenCalled();
@@ -177,7 +190,7 @@ describe('UserControllerController', () => {
         email: 'test@example.com',
         password: 'pass123',
         confirmPassword: 'pass123',
-        PersonalID: 12345,
+        PersonalID: 12345678901,
       };
       let finishRegistration!: (result: { userAuthID: number }) => void;
       userService.createUser.mockReturnValue(new Promise(resolve => {
@@ -190,7 +203,7 @@ describe('UserControllerController', () => {
       finishRegistration({ userAuthID: 1234567890123456 });
       await registration;
       expect(res.render).toHaveBeenCalledWith(
-        'PageView/userLogIn',
+        'PageView/authIDView',
         expect.objectContaining({ registrationAuthID: 1234567890123456 }),
       );
     });
@@ -202,7 +215,7 @@ describe('UserControllerController', () => {
         email: 'test@example.com',
         password: 'pass123',
         confirmPassword: 'pass123',
-        PersonalID: 12345,
+        PersonalID: 12345678901,
       };
 
       userService.createUser.mockRejectedValue(new Error('DB error'));

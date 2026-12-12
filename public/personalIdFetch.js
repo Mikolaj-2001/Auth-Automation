@@ -1,16 +1,21 @@
 async function fetchLastPersonalID() {
   const button = document.getElementById('verifyButton');
-  if (!button) {
+  const PersonalID = document.getElementById('PersonalID');
+  if (!button || !PersonalID) {
     return;
   }
 
-  if (button) {
+  if (button && PersonalID) {
     try {
       const response = await fetch('/user/last-personal-id');
       const idData = await response.json();
 
       if (!response.ok) {
         throw new Error('Failed to fetch last personal ID');
+      }
+
+      if (!PersonalID.reportValidity()) {
+        return;
       }
 
       if (response.ok) {

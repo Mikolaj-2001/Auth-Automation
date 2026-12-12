@@ -4,7 +4,7 @@ function ShowAuthID() {
     ?.textContent.trim();
 
   if (!authID) {
-    throw new Error('Auth ID not found');
+    return;
   }
 
   if (authID) {
