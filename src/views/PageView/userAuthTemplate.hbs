@@ -29,7 +29,7 @@
                         <i class="bi bi-person-plus"></i> Register Another
                     </button>
                 </form>
-                <form action="/user/delete/{{user._id}}" method="post" id="deleteUserForm"
+                <form action="/user/delete/{{user.userId}}" method="post" id="deleteUserForm"
                     onsubmit="return confirm('⚠️ Are you resured about this action? This action is permanent and cannot be reversed!');"
                     class="navbar-form">
                     <button class="btn btn-modern btn-danger-modern" type="submit">
@@ -70,7 +70,7 @@
                         <i class="bi bi-key-fill field-icon"></i>
                         <span class="field-label">User ID</span>
                     </div>
-                    <div class="field-value-modern user-id-monospace" id="userId">{{user._id}}</div>
+                    <div class="field-value-modern user-id-monospace" id="userId">{{user.userId}}</div>
                 </div>
 
                 <div class="user-field-modern">

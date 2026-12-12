@@ -241,6 +241,23 @@ describe('AuthController', () => {
     });
   });
 
+  describe('getUserAuthTemplateSingle', () => {
+    it('provides the user ID separately from the auth document ID', async () => {
+      const userId = new Types.ObjectId();
+      const authId = new Types.ObjectId();
+      authService.findAuthByUserRefID.mockResolvedValue({ _id: authId, userAuthID: 7 });
+      userService.findUserByRefId.mockResolvedValue({
+        _id: userId,
+        toObject: () => ({ _id: userId, userRefID: 'ref@1' }),
+      });
+
+      const result = await controller.getUserAuthTemplateSingle('ref@1');
+
+      expect(result.user.userId).toBe(userId);
+      expect(result.user._id).toBe(authId);
+    });
+  });
+
   describe('updateAuth', () => {
     const authId = 'ref@1';
 

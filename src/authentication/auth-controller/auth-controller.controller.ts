@@ -157,7 +157,7 @@ export class AuthController {
                 email: (auth as any)?.getDecryptedEmail?.() ?? '',
                 userName: (auth as any)?.getDecryptedName?.() ?? '',
                 userAuthID: auth?.userAuthID ?? '',
-                userId: (user as any)?._id ?? '',
+                userId: user?._id ?? '',
                 _id: auth?._id ?? '',
             },
             ipInfo: {

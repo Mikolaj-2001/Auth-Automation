@@ -189,6 +189,7 @@ export class UserControllerController {
             return res.render('PageView/userAuthTemplate', {
                 user: {
                     ...userObj,
+                    userId: user._id,
                     email: userLoggingIn.email,
                     userAuthID: authObj.userAuthID,
                 },
@@ -242,12 +243,12 @@ export class UserControllerController {
             throw new UnauthorizedException('You are not authorized to delete this user.');
         }
         const authData = await this.authService.findAuthByUserRefID(authenticatedUser.userRefID);
-        if (!authData) {
+        if (!authData || String(authData.userId) !== String(authenticatedUser.id)) {
             throw new UnauthorizedException('Auth data of this user was not found.');
         }
 
         await this.authService.deleteUser(
-            authData.userId as any,
+            authData.userId,
             { userAuthID: authData.userAuthID, userRefID: authData.userRefID, userId: authData.userId },
         );
         return res.redirect(303, '/user/register');

@@ -266,6 +266,7 @@ describe('UserControllerController', () => {
       };
 
       const user = {
+        _id: new Types.ObjectId(),
         userRefID: 'auth1@1',
         toObject: jest.fn().mockReturnValue({ userName: 'testUser' }),
       };
@@ -296,6 +297,7 @@ describe('UserControllerController', () => {
         expect.objectContaining({
           email: 'test@example.com',
           user: expect.objectContaining({
+            userId: user._id,
             userAuthID: 1234567890123456,
           }),
           ipInfo: expect.objectContaining({
@@ -582,6 +584,16 @@ describe('UserControllerController', () => {
       await expect(
         controller.deleteUser(req.user.id, res, req),
       ).rejects.toThrow('Auth data of this user was not found.');
+    });
+
+    it('rejects auth data belonging to another user', async () => {
+      authService.findAuthByUserRefID.mockResolvedValue({
+        userId: new Types.ObjectId(),
+      });
+
+      await expect(controller.deleteUser(req.user.id, res, req))
+        .rejects.toThrow('Auth data of this user was not found.');
+      expect(authService.deleteUser).not.toHaveBeenCalled();
     });
   });
 });

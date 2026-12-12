@@ -18,18 +18,21 @@ async function deleteUser() {
 
   if (form && userRefID && authIDInput && userId) {
     try {
-      const response1 = await fetch(`/auth/user/delete/${userRefID}`, {
-        method: 'POST',
-        body: JSON.stringify({
-          userId: userId,
-          userRefID: userRefID,
-          userAuthID: Number(authIDInput),
-        }),
-        headers: {
-          //to służy do ustawienia nagłówków żądania HTTP, aby serwer wiedział, jakiego typu dane otrzymuje
-          'Content-Type': 'application/json', //tutaj ustawiamy nagłówek, aby serwer wiedział, że przesyłamy dane w formacie JSON
+      const response1 = await fetch(
+        `/auth/user/delete/${encodeURIComponent(userRefID)}`,//encodeURIComponent ensures that the userRefID is safely included in the URL
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            userId: userId,
+            userRefID: userRefID,
+            userAuthID: Number(authIDInput),
+          }),
+          headers: {
+            //to służy do ustawienia nagłówków żądania HTTP, aby serwer wiedział, jakiego typu dane otrzymuje
+            'Content-Type': 'application/json', //tutaj ustawiamy nagłówek, aby serwer wiedział, że przesyłamy dane w formacie JSON
+          },
         },
-      });
+      );
 
       if (response1.ok) {
         alert('User deleted successfully.');
