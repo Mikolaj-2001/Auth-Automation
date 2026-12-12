@@ -29,7 +29,7 @@ async function fetchLastPersonalID() {
 
         document.getElementById('registerButton').style.filter = 'none';
         document.getElementById('registerButton').style.display =
-          'inline-block';
+          'block';
       }
     } catch (error) {
       if (error instanceof Error) {
