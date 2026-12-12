@@ -89,8 +89,7 @@ export class UserControllerController {
                 throw new UnauthorizedException('Registration failed');
             }
             res.set('Cache-Control', 'no-store');//to oznacza, że przeglądarka nie powinna przechowywać w pamięci podręcznej tej strony
-            return res.render('PageView/userLogIn', {//tu wyświetlamy formularz logowania z Auth ID po zakończeniu rejestracji
-                user: { email },
+            return res.render('PageView/authIDView', {//tu wyświetlamy formularz logowania z Auth ID po zakończeniu rejestracji
                 registrationAuthID: newUser.userAuthID,
             });
         }

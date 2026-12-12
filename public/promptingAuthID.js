@@ -1,8 +1,15 @@
 function ShowAuthID() {
-  const authID = document.getElementById('registeredAuthID')?.textContent.trim();
+  const authID = document
+    .getElementById('registeredAuthID')
+    ?.textContent.trim();
+
+  if (!authID) {
+    throw new Error('Auth ID not found');
+  }
+
   if (authID) {
-    prompt('Save your Auth ID for login:', authID);
+    prompt('AuthID for login:', `${authID}`);
   }
 }
 
-ShowAuthID();//tu wywołujemy funkcję, aby pokazać Auth ID po zakończeniu rejestracji użytkownika
+ShowAuthID(); //tu wywołujemy funkcję, aby pokazać Auth ID po zakończeniu rejestracji użytkownika
