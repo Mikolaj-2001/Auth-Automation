@@ -88,7 +88,11 @@ export class UserControllerController {
             if (!newUser) {
                 throw new UnauthorizedException('Registration failed');
             }
-            return res.redirect(303, '/user/login');
+            res.set('Cache-Control', 'no-store');//to oznacza, że przeglądarka nie powinna przechowywać w pamięci podręcznej tej strony
+            return res.render('PageView/userLogIn', {//tu wyświetlamy formularz logowania z Auth ID po zakończeniu rejestracji
+                user: { email },
+                registrationAuthID: newUser.userAuthID,
+            });
         }
         catch (error) {
             return res.status(this.errorStatus(error)).render('PageView/userRegisteringForm', {

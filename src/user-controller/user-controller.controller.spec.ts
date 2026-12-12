@@ -78,6 +78,7 @@ describe('UserControllerController', () => {
     beforeEach(() => {
       res = {
         status: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
         render: jest.fn().mockReturnThis(),
         redirect: jest.fn().mockReturnThis(),
       };
@@ -140,7 +141,8 @@ describe('UserControllerController', () => {
         PersonalID: 12345,
       };
 
-      userService.createUser.mockResolvedValue({ _id: 'user1' });
+      const userAuthID = 1234567890123456;
+      userService.createUser.mockResolvedValue({ userAuthID });
 
       await controller.newRegistering(body, req, res);
 
@@ -160,7 +162,37 @@ describe('UserControllerController', () => {
           userId: expect.any(Types.ObjectId),
         }),
       );
-      expect(res.redirect).toHaveBeenCalledWith(303, '/user/login');
+      expect(res.set).toHaveBeenCalledWith('Cache-Control', 'no-store');
+      expect(res.render).toHaveBeenCalledWith('PageView/userLogIn', {
+        user: { email: body.email },
+        registrationAuthID: userAuthID,
+      });
+      expect(res.redirect).not.toHaveBeenCalled();
+    });
+
+    it('waits for registration to finish before showing the auth ID', async () => {
+      const body = {
+        userName: 'testUser',
+        Surname: 'testSurname',
+        email: 'test@example.com',
+        password: 'pass123',
+        confirmPassword: 'pass123',
+        PersonalID: 12345,
+      };
+      let finishRegistration!: (result: { userAuthID: number }) => void;
+      userService.createUser.mockReturnValue(new Promise(resolve => {
+        finishRegistration = resolve;
+      }));
+
+      const registration = controller.newRegistering(body, req, res);
+      expect(res.render).not.toHaveBeenCalled();
+
+      finishRegistration({ userAuthID: 1234567890123456 });
+      await registration;
+      expect(res.render).toHaveBeenCalledWith(
+        'PageView/userLogIn',
+        expect.objectContaining({ registrationAuthID: 1234567890123456 }),
+      );
     });
 
     it('should handle registration errors', async () => {

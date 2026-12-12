@@ -13,6 +13,12 @@
         </div>
         {{/if}}
 
+        {{#if registrationAuthID}}
+        <div class="modern-error-alert alert alert-info" role="status">
+            Save your Auth ID for login: <strong id="registeredAuthID">{{registrationAuthID}}</strong>
+        </div>
+        {{/if}}
+
         <form method="POST" action="/user/login" id="loginForm" class="modern-form">
             <div class="form-group-modern">
                 <label for="userAuthID" class="form-label-modern">
@@ -68,3 +74,5 @@
 <footer class="modern-footer">
     <p><i class="bi bi-shield-check"></i> &copy; 2026 Auth Automation. All rights reserved to the author: Mikołaj Gafiuk</p>
 </footer>
+
+<script src="/promptingAuthID.js"></script>
